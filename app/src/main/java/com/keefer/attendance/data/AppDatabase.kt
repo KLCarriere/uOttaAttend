@@ -6,9 +6,6 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import com.keefer.attendance.HistoryDao
 
-/** Result row for "missed count per course" on the missed list. */
-data class MissedCount(val courseId: Long, val missed: Int)
-
 @Dao
 interface AttendanceDao {
 
@@ -25,9 +22,6 @@ interface AttendanceDao {
 
     @Query("SELECT * FROM courses WHERE termId = :termId ORDER BY code")
     fun courses(termId: Long): Flow<List<Course>>
-
-    @Query("SELECT * FROM meetings WHERE courseId IN (SELECT id FROM courses WHERE termId = :termId)")
-    suspend fun meetingsForTerm(termId: Long): List<Meeting>
 
     @Query("SELECT * FROM courses")
     fun allCourses(): Flow<List<Course>>
@@ -62,6 +56,24 @@ interface AttendanceDao {
     @Query("SELECT * FROM occurrences WHERE status = 'UPCOMING' ORDER BY date, endTime LIMIT 1")
     suspend fun nextUpcoming(): Occurrence?
 
+    // ---- miss limits ----
+    @Insert suspend fun insertMissLimit(l: MissLimit): Long
+
+    @Query("SELECT * FROM miss_limits")
+    fun missLimits(): Flow<List<MissLimit>>
+
+    @Query("SELECT * FROM miss_limits")
+    suspend fun missLimitsNow(): List<MissLimit>
+
+    @Query("DELETE FROM miss_limits WHERE courseId = :courseId")
+    suspend fun deleteLimitsFor(courseId: Long)
+
+    @Query("SELECT * FROM courses")
+    suspend fun coursesNow(): List<Course>
+
+    @Query("SELECT * FROM occurrences WHERE status = 'MISSED' AND kind = 'CLASS' AND title != 'TEST CLASS'")
+    suspend fun missedClassesNow(): List<Occurrence>
+
     @Query("SELECT * FROM courses LIMIT 1")
     suspend fun firstCourse(): Course?
 
@@ -94,6 +106,12 @@ interface AttendanceDao {
           AND courseId IN (SELECT id FROM courses WHERE termId = :termId)""")
     suspend fun restoreRange(termId: Long, from: LocalDate, to: LocalDate)
 
+    @Query("DELETE FROM courses WHERE id = :id")
+    suspend fun deleteCourse(id: Long)
+
+    @Query("UPDATE courses SET colorArgb = :color WHERE id = :id")
+    suspend fun setCourseColor(id: Long, color: Int)
+
     @Query("UPDATE courses SET code = :code, title = :title WHERE id = :id")
     suspend fun updateCourse(id: Long, code: String, title: String)
 
@@ -119,6 +137,16 @@ interface AttendanceDao {
     @Query("SELECT * FROM occurrences WHERE status = 'UNCONFIRMED' AND ignored = 0 ORDER BY date, startTime")
     fun unconfirmed(): Flow<List<Occurrence>>
 
+    @Query("SELECT MIN(startTime) FROM occurrences WHERE status != 'CANCELLED'")
+    fun earliestStart(): Flow<String?>
+
+    @Query("SELECT MAX(endTime) FROM occurrences WHERE status != 'CANCELLED'")
+    fun latestEnd(): Flow<String?>
+
+    @Query("""SELECT * FROM occurrences WHERE kind IN ('MIDTERM', 'QUIZ') AND status != 'CANCELLED' AND date >= :from
+              ORDER BY date, startTime LIMIT 3""")
+    fun nextExams(from: LocalDate): Flow<List<Occurrence>>
+
     @Query("SELECT * FROM occurrences WHERE status = 'UNCONFIRMED' AND ignored = 1 ORDER BY date, startTime")
     fun ignoredUnconfirmed(): Flow<List<Occurrence>>
 
@@ -129,23 +157,11 @@ interface AttendanceDao {
               WHERE status = 'MISSED' AND caughtUp = 0
               ORDER BY courseId, date, startTime""")
     fun missedToCatchUp(): Flow<List<Occurrence>>
-
-    @Query("""SELECT courseId, COUNT(*) AS missed FROM occurrences
-              WHERE status = 'MISSED' AND caughtUp = 0
-              GROUP BY courseId""")
-    fun missedCounts(): Flow<List<MissedCount>>
-
-    // ---- cancelling ----
-    /** Reading week / holidays: cancel every non-attended class in the range for a term. */
-    @Query("""UPDATE occurrences SET status = 'CANCELLED'
-              WHERE date BETWEEN :from AND :to
-              AND courseId IN (SELECT id FROM courses WHERE termId = :termId)""")
-    suspend fun cancelRange(termId: Long, from: LocalDate, to: LocalDate)
 }
 
 @Database(
-    entities = [Term::class, Course::class, Meeting::class, Occurrence::class, OffPeriod::class],
-    version = 4,
+    entities = [Term::class, Course::class, Meeting::class, Occurrence::class, OffPeriod::class, MissLimit::class],
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -160,7 +176,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "attendance.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
             }
     }
 }
@@ -179,5 +195,12 @@ val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
 val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE occurrences ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `miss_limits` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `courseId` INTEGER NOT NULL, `components` TEXT NOT NULL, `maxMisses` INTEGER NOT NULL, FOREIGN KEY(`courseId`) REFERENCES `courses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_miss_limits_courseId` ON `miss_limits` (`courseId`)")
     }
 }

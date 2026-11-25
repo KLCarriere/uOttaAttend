@@ -33,6 +33,14 @@ object Prefs {
     fun textScale(ctx: Context) = sp(ctx).getFloat("textScale", 1.0f)
     fun setTextScale(ctx: Context, v: Float) = sp(ctx).edit().putFloat("textScale", v).apply()
 
+    /** First day of the calendar week (stored as DayOfWeek 1 = Monday ... 7 = Sunday). Default Sunday. */
+    fun weekStart(ctx: Context): java.time.DayOfWeek = java.time.DayOfWeek.of(sp(ctx).getInt("weekStart", 7))
+    fun setWeekStart(ctx: Context, d: java.time.DayOfWeek) = sp(ctx).edit().putInt("weekStart", d.value).apply()
+
+    /** Which hours the calendar grid shows: 0 = standard (8 am-9 pm, grows if needed), 1 = fit my classes, 2 = all 24 hours. */
+    fun hoursMode(ctx: Context) = sp(ctx).getInt("hoursMode", 0)
+    fun setHoursMode(ctx: Context, v: Int) = sp(ctx).edit().putInt("hoursMode", v).apply()
+
     /** Time of the daily summary for unanswered / missed classes. */
     fun summaryTime(ctx: Context): LocalTime = LocalTime.of(sp(ctx).getInt("sumH", 8), sp(ctx).getInt("sumM", 0))
     fun setSummaryTime(ctx: Context, t: LocalTime) =

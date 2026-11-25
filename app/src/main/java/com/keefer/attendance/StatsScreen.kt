@@ -46,9 +46,11 @@ fun StatsScreen(onBack: () -> Unit) {
     val terms by remember { dao.terms() }.collectAsState(initial = emptyList())
     var selected by remember { mutableStateOf<Long?>(null) }
     val term = terms.firstOrNull { it.id == selected } ?: terms.firstOrNull()
-    val occ by remember(term?.id) {
+    val allOcc by remember(term?.id) {
         term?.let { dao.occurrencesForTerm(it.id) } ?: flowOf(emptyList<Occurrence>())
     }.collectAsState(initial = emptyList())
+    val occ = allOcc.filter { it.title != "TEST CLASS" }   // the debug test class never counts
+    val limits by remember { dao.missLimits() }.collectAsState(initial = emptyList())
     val courses by remember(term?.id) {
         term?.let { dao.courses(it.id) } ?: flowOf(emptyList<Course>())
     }.collectAsState(initial = emptyList())
@@ -73,6 +75,7 @@ fun StatsScreen(onBack: () -> Unit) {
             courses.forEach { c ->
                 val mine = occ.filter { it.courseId == c.id }
                 StatCard("${c.code}  ${c.title}", Color(c.colorArgb), mine.counts(), big = false) {
+                    LimitLines(limitUsage(limits.filter { it.courseId == c.id }, mine))
                     listOf(
                         "📖 Lectures" to Component.LECTURE,
                         "🧪 Labs" to Component.LABORATORY,

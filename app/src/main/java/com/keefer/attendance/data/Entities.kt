@@ -116,6 +116,22 @@ data class OffPeriod(
     @ColumnInfo(defaultValue = "''") val cancelled: String = ""
 )
 
+/**
+ * A miss limit for one course. `components` is a comma list ("LECTURE,TUTORIAL") of the class types that share
+ * this limit, so types can have their own limit or be combined under one.
+ */
+@Entity(
+    tableName = "miss_limits",
+    foreignKeys = [ForeignKey(Course::class, ["id"], ["courseId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("courseId")]
+)
+data class MissLimit(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val courseId: Long,
+    val components: String,
+    val maxMisses: Int
+)
+
 // ---------- Type converters (Room can't store java.time directly) ----------
 
 class Converters {

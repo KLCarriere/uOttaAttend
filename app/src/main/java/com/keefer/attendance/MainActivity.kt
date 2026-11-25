@@ -6,13 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import com.keefer.attendance.ui.theme.AttendanceTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,15 +18,19 @@ class MainActivity : ComponentActivity() {
     private val askNotifications = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { }
+    /** A screen asked for by a notification tap ("confirm" / "missed"); the UI picks it up and clears it. */
+    private val requested = mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requested.value = intent.getStringExtra("screen")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val am = getSystemService(android.app.AlarmManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-            startActivity(android.content.Intent(
-                android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                android.net.Uri.parse("package:$packageName")))
-        }
+        if (savedInstanceState == null) requested.value = intent.getStringExtra("screen")   // opened from a notification?
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             Scheduler.run(applicationContext)
         }
@@ -52,6 +51,7 @@ class MainActivity : ComponentActivity() {
                     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val focus = rememberSaveable { mutableStateOf(java.time.LocalDate.now()) }
                     val mode = rememberSaveable { mutableStateOf(1) }     // 0 = day, 1 = week, 2 = month
+                    LaunchedEffect(requested.value) { requested.value?.let { screen = it; requested.value = null } }
                     BackHandler(enabled = screen != "week") {
                         screen = when (screen) {
                             "import", "daysoff", "courses" -> "settings"   // these live inside Settings
@@ -87,21 +87,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    AttendanceTheme {
-        Greeting("Android")
     }
 }

@@ -76,7 +76,7 @@ object Scheduler {
         val dao = AppDatabase.get(ctx).dao()
         val toConfirm = dao.unconfirmedCount()
         val missed = dao.missedCount()
-        if (toConfirm + missed > 0) Notifier.showSummary(ctx, toConfirm, missed)
+        if (toConfirm + missed > 0) Notifier.showSummary(ctx, toConfirm, missed, limitWarnings(dao))
         scheduleSummary(ctx)
     }
 

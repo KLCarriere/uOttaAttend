@@ -18,6 +18,7 @@ import androidx.room.withTransaction
 import com.keefer.attendance.data.AppDatabase
 import com.keefer.attendance.data.Course
 import com.keefer.attendance.data.Meeting
+import com.keefer.attendance.data.MissLimit
 import com.keefer.attendance.data.OffPeriod
 import com.keefer.attendance.data.Occurrence
 import com.keefer.attendance.data.Term
@@ -34,24 +35,28 @@ interface HistoryDao {
     @Query("SELECT * FROM meetings") suspend fun meetings(): List<Meeting>
     @Query("SELECT * FROM occurrences") suspend fun occurrences(): List<Occurrence>
     @Query("SELECT * FROM off_periods") suspend fun offPeriods(): List<OffPeriod>
+    @Query("SELECT * FROM miss_limits") suspend fun limits(): List<MissLimit>
 
     @Insert suspend fun addTerms(l: List<Term>)
     @Insert suspend fun addCourses(l: List<Course>)
     @Insert suspend fun addMeetings(l: List<Meeting>)
     @Insert suspend fun addOccurrences(l: List<Occurrence>)
     @Insert suspend fun addOffPeriods(l: List<OffPeriod>)
+    @Insert suspend fun addLimits(l: List<MissLimit>)
 
     @Update suspend fun setTerms(l: List<Term>)
     @Update suspend fun setCourses(l: List<Course>)
     @Update suspend fun setMeetings(l: List<Meeting>)
     @Update suspend fun setOccurrences(l: List<Occurrence>)
     @Update suspend fun setOffPeriods(l: List<OffPeriod>)
+    @Update suspend fun setLimits(l: List<MissLimit>)
 
     @Delete suspend fun dropTerms(l: List<Term>)
     @Delete suspend fun dropCourses(l: List<Course>)
     @Delete suspend fun dropMeetings(l: List<Meeting>)
     @Delete suspend fun dropOccurrences(l: List<Occurrence>)
     @Delete suspend fun dropOffPeriods(l: List<OffPeriod>)
+    @Delete suspend fun dropLimits(l: List<MissLimit>)
 }
 
 /** What one action changed in one table: rows it added, rows it removed, and rows it edited (before to after). */
@@ -72,9 +77,9 @@ private fun <T> delta(before: List<T>, after: List<T>, id: (T) -> Long): Delta<T
 private class Change(
     val label: String,
     val terms: Delta<Term>, val courses: Delta<Course>, val meetings: Delta<Meeting>,
-    val occurrences: Delta<Occurrence>, val offs: Delta<OffPeriod>
+    val occurrences: Delta<Occurrence>, val offs: Delta<OffPeriod>, val limits: Delta<MissLimit>
 ) {
-    val isEmpty get() = terms.isEmpty && courses.isEmpty && meetings.isEmpty && occurrences.isEmpty && offs.isEmpty
+    val isEmpty get() = terms.isEmpty && courses.isEmpty && meetings.isEmpty && occurrences.isEmpty && offs.isEmpty && limits.isEmpty
 }
 
 /**
@@ -101,12 +106,12 @@ object History {
     suspend fun record(ctx: Context, label: String, block: suspend () -> Unit) {
         val h = AppDatabase.get(ctx).historyDao()
         mutex.withLock {
-            val bT = h.terms(); val bC = h.courses(); val bM = h.meetings(); val bO = h.occurrences(); val bF = h.offPeriods()
+            val bT = h.terms(); val bC = h.courses(); val bM = h.meetings(); val bO = h.occurrences(); val bF = h.offPeriods(); val bL = h.limits()
             block()
             val change = Change(
                 label,
                 delta(bT, h.terms()) { it.id }, delta(bC, h.courses()) { it.id }, delta(bM, h.meetings()) { it.id },
-                delta(bO, h.occurrences()) { it.id }, delta(bF, h.offPeriods()) { it.id }
+                delta(bO, h.occurrences()) { it.id }, delta(bF, h.offPeriods()) { it.id }, delta(bL, h.limits()) { it.id }
             )
             if (!change.isEmpty) {
                 undoStack.addLast(change)
@@ -145,12 +150,12 @@ object History {
         fun <T> ins(d: Delta<T>) = if (forward) d.added else d.removed
         fun <T> upd(d: Delta<T>) = d.changed.map { if (forward) it.second else it.first }
         // delete children first, insert parents first, then edit
-        h.dropOccurrences(del(c.occurrences)); h.dropOffPeriods(del(c.offs)); h.dropMeetings(del(c.meetings))
+        h.dropOccurrences(del(c.occurrences)); h.dropOffPeriods(del(c.offs)); h.dropMeetings(del(c.meetings)); h.dropLimits(del(c.limits))
         h.dropCourses(del(c.courses)); h.dropTerms(del(c.terms))
-        h.addTerms(ins(c.terms)); h.addCourses(ins(c.courses)); h.addMeetings(ins(c.meetings))
+        h.addTerms(ins(c.terms)); h.addCourses(ins(c.courses)); h.addLimits(ins(c.limits)); h.addMeetings(ins(c.meetings))
         h.addOccurrences(ins(c.occurrences)); h.addOffPeriods(ins(c.offs))
         h.setTerms(upd(c.terms)); h.setCourses(upd(c.courses)); h.setMeetings(upd(c.meetings))
-        h.setOccurrences(upd(c.occurrences)); h.setOffPeriods(upd(c.offs))
+        h.setOccurrences(upd(c.occurrences)); h.setOffPeriods(upd(c.offs)); h.setLimits(upd(c.limits))
     }
 }
 

@@ -29,6 +29,7 @@ fun ImportScreen(onBack: () -> Unit = {}) {
     var busy by remember { mutableStateOf(false) }
     var raw by remember { mutableStateOf("") }
     var duplicateOf by remember { mutableStateOf<Term?>(null) }   // an existing semester with the same name
+    var pastAttended by remember { mutableStateOf(false) }       // classes before today start as Attended instead of "to confirm"
     val clipboard = LocalClipboardManager.current
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -55,7 +56,7 @@ fun ImportScreen(onBack: () -> Unit = {}) {
             withContext(Dispatchers.IO) {
                 History.record(ctx, if (replace != null) "Replaced schedule" else "Imported schedule") {
                     if (replace != null) dao.deleteTerm(replace.id)   // its classes, days off etc. go with it
-                    importSchedule(dao, p)
+                    importSchedule(dao, p, pastStatus = if (pastAttended) AttendanceStatus.ATTENDED else AttendanceStatus.UNCONFIRMED)
                 }
                 Scheduler.run(ctx)
             }
@@ -93,6 +94,11 @@ fun ImportScreen(onBack: () -> Unit = {}) {
                 }
             }
 
+            Text("Classes that already happened:", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!pastAttended, { pastAttended = false }, { Text("Ask me (To confirm)") })
+                FilterChip(pastAttended, { pastAttended = true }, { Text("Mark as attended") })
+            }
             Button(onClick = {
                 scope.launch {
                     val dao = AppDatabase.get(ctx).dao()

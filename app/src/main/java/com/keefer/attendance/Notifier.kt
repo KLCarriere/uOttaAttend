@@ -26,6 +26,14 @@ object Notifier {
     const val ACTION_NO = "com.keefer.attendance.NO"
     const val EXTRA_ID = "occurrenceId"
 
+    /** Tapping a notification opens the app straight on that screen. */
+    private fun openApp(ctx: Context, screen: String, code: Int): PendingIntent = PendingIntent.getActivity(
+        ctx, code,
+        Intent(ctx, MainActivity::class.java).putExtra("screen", screen)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
     fun createChannel(ctx: Context) {
         val ch = NotificationChannel(CHANNEL, "Class attendance", NotificationManager.IMPORTANCE_HIGH)
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -45,9 +53,7 @@ object Notifier {
             Intent(ctx, AttendanceActionReceiver::class.java).setAction(act).putExtra(EXTRA_ID, o.id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = openApp(ctx, "confirm", 100)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
             .setContentTitle("Did you attend?")
@@ -62,21 +68,20 @@ object Notifier {
 
     /** Morning summary: how many classes still need an answer / catching up. */
     @SuppressLint("MissingPermission")
-    fun showSummary(ctx: Context, toConfirm: Int, missed: Int) {
+    fun showSummary(ctx: Context, toConfirm: Int, missed: Int, warnings: List<String> = emptyList()) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = openApp(ctx, if (toConfirm > 0) "confirm" else "missed", if (toConfirm > 0) 100 else 101)
         val text = listOfNotNull(
             if (toConfirm > 0) "$toConfirm to confirm" else null,
             if (missed > 0) "$missed missed to catch up" else null
-        ).joinToString(" · ")
+        ).joinToString(" · ").let { base -> if (warnings.isEmpty()) base else base + "\n" + warnings.joinToString("\n") }
         val n = NotificationCompat.Builder(ctx, SUMMARY_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
             .setContentTitle("Attendance summary")
-            .setContentText(text)
+            .setContentText(text.substringBefore("\n"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

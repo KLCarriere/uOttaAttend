@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.keefer.attendance.data.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Duration
@@ -47,26 +49,29 @@ import java.util.Locale
 private val BASE_HOUR_H = 56.dp     // multiplied by the zoom setting
 private val GUTTER = 32.dp         // width of the hour labels on the left
 private val DAY_TITLE = DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy", Locale.ENGLISH)
-private const val FIRST_HOUR = 8
-private const val LAST_HOUR = 21
+/** The grid shows at least 8 am to 9 pm; it grows if any class starts earlier or ends later. */
+private const val MIN_FIRST_HOUR = 8
+private const val MIN_LAST_HOUR = 21
 
 // ---------- pager: one page per day / week / month, so neighbours slide in while you swipe ----------
 
 private const val CENTER = 1000
 private const val PAGES = 2001
 private val ANCHOR: LocalDate = LocalDate.now()
-private val ANCHOR_WEEK: LocalDate = ANCHOR.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
+/** First day of the week (a setting); CalendarScreen refreshes it each time it opens. */
+private var weekFirst: DayOfWeek = DayOfWeek.SUNDAY
+private fun anchorWeek(): LocalDate = ANCHOR.with(TemporalAdjusters.previousOrSame(weekFirst))
 private val ANCHOR_MONTH: LocalDate = ANCHOR.withDayOfMonth(1)
 
 private fun pageOf(d: LocalDate, view: Int): Int = CENTER + when (view) {
     0 -> ChronoUnit.DAYS.between(ANCHOR, d)
-    1 -> ChronoUnit.WEEKS.between(ANCHOR_WEEK, d.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY)))
+    1 -> ChronoUnit.WEEKS.between(anchorWeek(), d.with(TemporalAdjusters.previousOrSame(weekFirst)))
     else -> ChronoUnit.MONTHS.between(ANCHOR_MONTH, d.withDayOfMonth(1))
 }.toInt()
 
 private fun dateOf(page: Int, view: Int): LocalDate = when (view) {
     0 -> ANCHOR.plusDays((page - CENTER).toLong())
-    1 -> ANCHOR_WEEK.plusWeeks((page - CENTER).toLong()).plusDays(3)        // Wednesday of that week
+    1 -> anchorWeek().plusWeeks((page - CENTER).toLong()).plusDays(3)        // middle of that week
     else -> ANCHOR_MONTH.plusMonths((page - CENTER).toLong()).plusDays(14)  // middle of that month
 }
 
@@ -77,6 +82,8 @@ fun CalendarScreen(
     onAdd: () -> Unit, onEdit: (Long) -> Unit, onStats: () -> Unit
 ) {
     val ctx = LocalContext.current
+    weekFirst = remember { Prefs.weekStart(ctx) }   // read before any page is computed
+    val hoursMode = remember { Prefs.hoursMode(ctx) }   // 0 standard, 1 fit my classes, 2 all 24 hours
     val dao = remember { AppDatabase.get(ctx).dao() }
     var day by focus      // focused date: lives in MainActivity so it survives leaving this screen
     var view by mode      // 0 = day, 1 = week, 2 = month
@@ -91,8 +98,32 @@ fun CalendarScreen(
     fun setZoom(z: Float) { zoom = z.coerceIn(0.8f, 2.0f); Prefs.setZoom(ctx, zoom) }
     var textScale by remember { mutableStateOf(Prefs.textScale(ctx)) }
     fun setText(v: Float) { textScale = (Math.round(v * 10) / 10f).coerceIn(0.5f, 1.3f); Prefs.setTextScale(ctx, textScale) }
+    val density = LocalDensity.current
+    var nowTime by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); nowTime = LocalTime.now() } }   // moves the red "now" line
+    val exams by remember { dao.nextExams(LocalDate.now()) }.collectAsState(initial = emptyList())
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val vScroll = rememberScrollState()   // shared, so the time of day you scrolled to stays when you swipe
+    val earliest by remember { dao.earliestStart() }.collectAsState(initial = "loading")
+    val latest by remember { dao.latestEnd() }.collectAsState(initial = "loading")
+    val loaded = earliest != "loading" && latest != "loading"
+    val earlyH = earliest?.takeIf { it != "loading" }?.let { LocalTime.parse(it).hour }
+    val lateH = latest?.takeIf { it != "loading" }?.let { LocalTime.parse(it).let { t -> t.hour + if (t.minute > 0) 1 else 0 } }
+    val firstHour = when (hoursMode) {
+        2 -> 0
+        1 -> earlyH ?: MIN_FIRST_HOUR                       // exactly where your first class starts
+        else -> minOf(MIN_FIRST_HOUR, earlyH ?: MIN_FIRST_HOUR)
+    }
+    val lastHour = when (hoursMode) {
+        2 -> 24
+        1 -> maxOf(lateH ?: MIN_LAST_HOUR, firstHour + 1)   // exactly where your last class ends
+        else -> maxOf(MIN_LAST_HOUR, lateH ?: MIN_LAST_HOUR)
+    }.coerceAtMost(24)
+    var scrolled by remember { mutableStateOf(false) }
+    val targetPx = (((MIN_FIRST_HOUR - firstHour) * BASE_HOUR_H.value * zoom * density.density).toInt()).coerceAtLeast(0)
+    LaunchedEffect(loaded, targetPx, vScroll.maxValue) {   // grid starts before 8 am -> open at 8 am, once the taller grid is measured
+        if (loaded && !scrolled && vScroll.maxValue >= targetPx) { scrolled = true; vScroll.scrollTo(targetPx) }
+    }
     val pagerState = key(view) { rememberPagerState(initialPage = pageOf(day, view)) { PAGES } }
 
     LaunchedEffect(pagerState) {   // a swipe finished -> update the focused date
@@ -131,6 +162,18 @@ fun CalendarScreen(
         TextButton(onClick = { setText(textScale + 0.1f) }) { Text("Text +") }
     }
 
+    val examChips: @Composable () -> Unit = {
+        exams.forEach { o ->
+            val n = ChronoUnit.DAYS.between(today, o.date)
+            val soon = when { n <= 0L -> "today"; n == 1L -> "tomorrow"; else -> "in $n days" }
+            Text(
+                "📝 ${o.title.substringBefore(" - ")} ${describe(o).label} · $soon", fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(colorOf[o.courseId] ?: 0xFF888888.toInt()).copy(alpha = 0.25f))
+                    .clickable { day = o.date; view = 0 }.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+    }
+
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         if (landscape) {
             // sideways: everything in ONE scrolling row so the calendar gets the height
@@ -141,6 +184,7 @@ fun CalendarScreen(
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 navButtons()
                 viewChips()
+                examChips()   // next exams ride along in the same scrolling row
                 actionButtons()
             }
         } else {
@@ -156,9 +200,15 @@ fun CalendarScreen(
             }
         }
 
+        if (!landscape && exams.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) { examChips() }
+        }
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
             CalendarPage(
-                view, dateOf(page, view), vScroll, dao, colorOf, today, hourH, textScale,
+                view, dateOf(page, view), vScroll, dao, colorOf, today, hourH, textScale, firstHour, lastHour, nowTime,
                 onOpenDay = { d -> day = d; view = 0 }, onSelect = { selected = it }
             )
         }
@@ -215,11 +265,11 @@ fun CalendarScreen(
 @Composable
 private fun CalendarPage(
     view: Int, date: LocalDate, vScroll: ScrollState, dao: AttendanceDao,
-    colorOf: Map<Long, Int>, today: LocalDate, hourH: Dp, textScale: Float, onOpenDay: (LocalDate) -> Unit, onSelect: (Occurrence) -> Unit
+    colorOf: Map<Long, Int>, today: LocalDate, hourH: Dp, textScale: Float, firstHour: Int, lastHour: Int, now: LocalTime, onOpenDay: (LocalDate) -> Unit, onSelect: (Occurrence) -> Unit
 ) {
-    val weekStart = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
+    val weekStart = date.with(TemporalAdjusters.previousOrSame(weekFirst))
     val days = if (view == 0) listOf(date) else (0..6).map { weekStart.plusDays(it.toLong()) }
-    val gridStart = date.withDayOfMonth(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
+    val gridStart = date.withDayOfMonth(1).with(TemporalAdjusters.previousOrSame(weekFirst))
     val from = if (view == 2) gridStart else days.first()
     val to = if (view == 2) gridStart.plusDays(41) else days.last()
     val occ by remember(from, to) { dao.occurrencesBetween(from, to) }.collectAsState(initial = emptyList())
@@ -243,7 +293,7 @@ private fun CalendarPage(
         // ----- time grid -----
         Row(Modifier.weight(1f).verticalScroll(vScroll)) {
             Column(Modifier.width(GUTTER)) {
-                for (h in FIRST_HOUR until LAST_HOUR) {
+                for (h in firstHour until lastHour) {
                     Box(Modifier.height(hourH)) {
                         Text("${if (h % 12 == 0) 12 else h % 12}${if (h < 12) "a" else "p"}", fontSize = 10.sp,
                             modifier = Modifier.padding(start = 4.dp))
@@ -252,16 +302,16 @@ private fun CalendarPage(
             }
             for (date2 in days) {
                 BoxWithConstraints(
-                    Modifier.weight(1f).height(hourH * (LAST_HOUR - FIRST_HOUR))
+                    Modifier.weight(1f).height(hourH * (lastHour - firstHour))
                         .drawBehind {
-                            repeat(LAST_HOUR - FIRST_HOUR) {
+                            repeat(lastHour - firstHour) {
                                 val y = hourH.toPx() * it
                                 drawLine(Color.Gray.copy(alpha = 0.25f), Offset(0f, y), Offset(size.width, y))
                             }
                         }
                 ) {
                     layoutDay(occ.filter { it.date == date2 }).forEach { (o, col, cols) ->
-                        val mins = o.startTime.hour * 60 + o.startTime.minute - FIRST_HOUR * 60
+                        val mins = o.startTime.hour * 60 + o.startTime.minute - firstHour * 60
                         val dur = Duration.between(o.startTime, o.endTime).toMinutes()
                         val h = (hourH * (dur / 60f)).coerceAtLeast(18.dp)
                         val w = maxWidth / cols
@@ -270,6 +320,13 @@ private fun CalendarPage(
                             Modifier.offset(x = maxWidth * col / cols, y = hourH * (mins / 60f))
                                 .width(w).height(h).padding(0.5.dp).clickable { onSelect(o) }
                         )
+                    }
+                    if (date2 == today) {   // Apple-style red line for the current time
+                        val y = hourH * ((now.hour * 60 + now.minute - firstHour * 60) / 60f)
+                        if (now.hour >= firstHour && now.hour < lastHour) {
+                            Box(Modifier.offset(y = y).fillMaxWidth().height(2.dp).background(Color.Red))
+                            Box(Modifier.offset(x = (-3).dp, y = y - 3.dp).size(8.dp).clip(CircleShape).background(Color.Red))
+                        }
                     }
                 }
             }
@@ -405,8 +462,9 @@ private fun MonthGrid(
     val text = MaterialTheme.colorScheme.onSurface
     Column(modifier) {
         Row(Modifier.fillMaxWidth()) {
-            listOf("S", "M", "T", "W", "T", "F", "S").forEach {
-                Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 12.sp)
+            for (i in 0..6) {
+                Text(DayOfWeek.of((weekFirst.value - 1 + i) % 7 + 1).getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
+                    Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 12.sp)
             }
         }
         for (r in 0..5) {

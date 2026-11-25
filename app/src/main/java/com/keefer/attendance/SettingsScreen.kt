@@ -36,6 +36,8 @@ fun SettingsScreen(onBack: () -> Unit, onImport: () -> Unit, onDaysOff: () -> Un
     var refresh by remember { mutableStateOf(0) }
     var resetStep by remember { mutableStateOf(0) }
     var theme by remember { mutableStateOf(Prefs.themeFlow(ctx).value) }
+    var weekStart by remember { mutableStateOf(Prefs.weekStart(ctx)) }
+    var hoursMode by remember { mutableStateOf(Prefs.hoursMode(ctx)) }
 
     // re-check permission status when you come back from the system settings pages
     DisposableEffect(Unit) {
@@ -80,6 +82,21 @@ fun SettingsScreen(onBack: () -> Unit, onImport: () -> Unit, onDaysOff: () -> Un
             }
         }
 
+        Text("Week starts on", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(java.time.DayOfWeek.SUNDAY to "Sunday", java.time.DayOfWeek.MONDAY to "Monday", java.time.DayOfWeek.SATURDAY to "Saturday").forEach { (d, label) ->
+                FilterChip(weekStart == d, { weekStart = d; Prefs.setWeekStart(ctx, d) }, { Text(label) })
+            }
+        }
+
+        Text("Calendar hours", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "8 am – 9 pm", 1 to "Fit my classes", 2 to "All 24 hours").forEach { (v, label) ->
+                FilterChip(hoursMode == v, { hoursMode = v; Prefs.setHoursMode(ctx, v) }, { Text(label) })
+            }
+        }
+        Text("8 am – 9 pm grows if a class falls outside it. \"Fit my classes\" runs from your earliest class start to your latest class end.", style = MaterialTheme.typography.bodySmall)
+
         Text("Attendance notification", style = MaterialTheme.typography.titleMedium)
         Text("Ask me after class ends:")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,9 +131,10 @@ fun SettingsScreen(onBack: () -> Unit, onImport: () -> Unit, onDaysOff: () -> Un
         )
 
         Text("Tools", style = MaterialTheme.typography.titleMedium)
-        Button(onClick = onCourses) { Text("Rename courses") }
+        Button(onClick = onCourses) { Text("Courses & miss limits") }
         Button(onClick = onDaysOff) { Text("Days off (reading week, holidays)") }
         Button(onClick = onImport) { Text("Import schedule PDF") }
+        BackupSection()
         OutlinedButton(onClick = { scope.launch(Dispatchers.IO) { Scheduler.scheduleTest(ctx) } }) {
             Text("Test: class ending in 1 min")
         }
