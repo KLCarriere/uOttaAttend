@@ -95,7 +95,9 @@ data class Occurrence(
     val room: String = "",
     val status: AttendanceStatus = AttendanceStatus.UPCOMING,
     val caughtUp: Boolean = false, // MISSED + caughtUp = done catching up
-    val note: String = ""          // "watch recording", etc.
+    val note: String = "",          // "watch recording", etc.
+    @ColumnInfo(defaultValue = "0") val priority: Int = 0,   // 0 none, 1 low, 2 medium, 3 high
+    @ColumnInfo(defaultValue = "0") val ignored: Boolean = false   // hidden from the main Confirm list
 )
 
 /** Reading week / holidays. Occurrences inside the range become CANCELLED. */
@@ -109,7 +111,9 @@ data class OffPeriod(
     val termId: Long,
     val label: String,             // "Reading week"
     val startDate: LocalDate,
-    val endDate: LocalDate
+    val endDate: LocalDate,
+    /** Which classes THIS range cancelled: "id:PREVIOUS_STATUS:caughtUp,..." ("-" = none, "" = older entry). */
+    @ColumnInfo(defaultValue = "''") val cancelled: String = ""
 )
 
 // ---------- Type converters (Room can't store java.time directly) ----------
