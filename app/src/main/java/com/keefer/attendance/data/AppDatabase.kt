@@ -83,7 +83,7 @@ interface AttendanceDao {
     @Query("SELECT COUNT(*) FROM occurrences WHERE status = 'UNCONFIRMED' AND ignored = 0")
     suspend fun unconfirmedCount(): Int
 
-    @Query("SELECT COUNT(*) FROM occurrences WHERE status = 'MISSED' AND caughtUp = 0")
+    @Query("SELECT COUNT(*) FROM occurrences WHERE status IN ('MISSED', 'REVIEW') AND caughtUp = 0")
     suspend fun missedCount(): Int
 
     @Query("SELECT * FROM off_periods ORDER BY startDate")
@@ -154,7 +154,7 @@ interface AttendanceDao {
     suspend fun setIgnored(id: Long, value: Boolean)
 
     @Query("""SELECT * FROM occurrences
-              WHERE status = 'MISSED' AND caughtUp = 0
+              WHERE status IN ('MISSED', 'REVIEW') AND caughtUp = 0
               ORDER BY courseId, date, startTime""")
     fun missedToCatchUp(): Flow<List<Occurrence>>
 }

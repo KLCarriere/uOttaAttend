@@ -17,6 +17,7 @@ enum class AttendanceStatus {
     UNCONFIRMED,  // class ended, you haven't answered yet
     ATTENDED,     // answered Yes -> block fades
     MISSED,       // answered No  -> red outline, shows in missed list
+    REVIEW,       // attended, but need to review it -> amber outline, shows in the catch-up list, scores 50%
     CANCELLED     // cancelled / day off -> no notification, not counted
 }
 

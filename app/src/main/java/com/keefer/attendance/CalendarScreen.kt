@@ -152,7 +152,7 @@ fun CalendarScreen(
     val actionButtons: @Composable () -> Unit = {
         UndoRedoButtons()
         TextButton(onClick = onConfirm) { Text("Confirm") }
-        TextButton(onClick = onMissed) { Text("Missed") }
+        TextButton(onClick = onMissed) { Text("Catch up") }
         TextButton(onClick = onStats) { Text("Stats") }
         TextButton(onClick = onSettings) { Text("Settings") }
         TextButton(onClick = onAdd) { Text("+ Add") }
@@ -229,6 +229,7 @@ fun CalendarScreen(
                 Column {
                     Text("${o.date}  ${o.startTime}–${o.endTime}\nStatus: ${o.status.name.lowercase()}")
                     TextButton(onClick = { set(AttendanceStatus.ATTENDED) }) { Text("Attended") }
+                    TextButton(onClick = { set(AttendanceStatus.REVIEW) }) { Text("Attended, need to review") }
                     TextButton(onClick = { set(AttendanceStatus.MISSED) }) { Text("Missed") }
                     TextButton(onClick = { set(AttendanceStatus.CANCELLED) }) { Text("Class cancelled") }
                     TextButton(onClick = { set(reset) }) { Text("Reset") }
@@ -364,6 +365,7 @@ private fun StatusMark(st: AttendanceStatus, caughtUp: Boolean, ignored: Boolean
     val sym = when (st) {
         AttendanceStatus.ATTENDED -> "✅"
         AttendanceStatus.MISSED -> if (caughtUp) "☑️" else "❌"
+        AttendanceStatus.REVIEW -> if (caughtUp) "☑️" else "🔁"
         AttendanceStatus.UNCONFIRMED -> if (ignored) "🔕" else "❓"
         AttendanceStatus.CANCELLED -> "🚫"
         AttendanceStatus.UPCOMING -> return
@@ -381,7 +383,7 @@ private fun ClassBlock(o: Occurrence, base: Color, w: Dp, ts: Float, modifier: M
     val info = remember(o.title, o.kind, o.component) { describe(o) }
     val code = o.title.substringBefore(" - ")
     val faded = o.status == AttendanceStatus.ATTENDED || o.status == AttendanceStatus.CANCELLED ||
-            (o.status == AttendanceStatus.MISSED && o.caughtUp)
+            ((o.status == AttendanceStatus.MISSED || o.status == AttendanceStatus.REVIEW) && o.caughtUp)
     val alpha = when {
         o.status == AttendanceStatus.CANCELLED -> 0.06f
         faded -> 0.14f
@@ -395,7 +397,8 @@ private fun ClassBlock(o: Occurrence, base: Color, w: Dp, ts: Float, modifier: M
 
     Box(
         modifier.clip(shape).background(base.copy(alpha = alpha))
-            .then(if (o.status == AttendanceStatus.MISSED && !o.caughtUp) Modifier.border(2.dp, Color.Red, shape) else Modifier)
+            .then(if (o.status == AttendanceStatus.MISSED && !o.caughtUp) Modifier.border(2.dp, Color.Red, shape)
+            else if (o.status == AttendanceStatus.REVIEW && !o.caughtUp) Modifier.border(2.dp, Color(0xFFFF9F0A), shape) else Modifier)
     ) {
         FlowRow(
             Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
@@ -492,12 +495,14 @@ private fun MonthGrid(
                                 rowItems.forEach { o ->
                                     val base = Color(colorOf[o.courseId] ?: 0xFF888888.toInt())
                                     val faded = o.status == AttendanceStatus.ATTENDED ||
-                                            (o.status == AttendanceStatus.MISSED && o.caughtUp)
+                                            ((o.status == AttendanceStatus.MISSED || o.status == AttendanceStatus.REVIEW) && o.caughtUp)
                                     val missed = o.status == AttendanceStatus.MISSED && !o.caughtUp
+                                    val review = o.status == AttendanceStatus.REVIEW && !o.caughtUp
                                     Box(
                                         Modifier.size(7.dp).clip(CircleShape)
                                             .background(base.copy(alpha = if (faded) 0.3f else 1f))
-                                            .then(if (missed) Modifier.border(1.5.dp, Color.Red, CircleShape) else Modifier)
+                                            .then(if (missed) Modifier.border(1.5.dp, Color.Red, CircleShape)
+                                            else if (review) Modifier.border(1.5.dp, Color(0xFFFF9F0A), CircleShape) else Modifier)
                                     )
                                 }
                             }

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.keefer.attendance.data.AppDatabase
+import com.keefer.attendance.data.AttendanceStatus
 import com.keefer.attendance.data.Component
 import com.keefer.attendance.data.Course
 import com.keefer.attendance.data.Occurrence
@@ -41,13 +42,17 @@ fun MissedScreen(onBack: () -> Unit) {
     val courses by remember { dao.allCourses() }.collectAsState(initial = emptyList())
     var sort by remember { mutableStateOf(0) }          // 0 oldest, 1 newest, 2 priority
     var grouped by remember { mutableStateOf(true) }
+    var kind by remember { mutableStateOf(0) }          // 0 all, 1 missed only, 2 review only
     val listState = rememberLazyListState()
     LaunchedEffect(sort, grouped) { listState.scrollToItem(0) }   // each filter starts at the top
 
+    val shown = missed.filter {
+        kind == 0 || (kind == 1 && it.status == AttendanceStatus.MISSED) || (kind == 2 && it.status == AttendanceStatus.REVIEW)
+    }
     val sorted = when (sort) {
-        0 -> missed.sortedWith(compareBy<Occurrence>({ it.date }, { it.startTime }))
-        1 -> missed.sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.startTime })
-        else -> missed.sortedWith(compareByDescending<Occurrence> { it.priority }.thenBy { it.date }.thenBy { it.startTime })
+        0 -> shown.sortedWith(compareBy<Occurrence>({ it.date }, { it.startTime }))
+        1 -> shown.sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.startTime })
+        else -> shown.sortedWith(compareByDescending<Occurrence> { it.priority }.thenBy { it.date }.thenBy { it.startTime })
     }
 
     @Composable
@@ -61,7 +66,7 @@ fun MissedScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Back") }
-            Text("Missed (${missed.size})", style = MaterialTheme.typography.titleLarge)
+            Text("Catch up (${missed.size})", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.weight(1f))
             UndoRedoButtons(compact = true)
         }
@@ -71,13 +76,18 @@ fun MissedScreen(onBack: () -> Unit) {
             FilterChip(sort == 2, { sort = 2 }, { Text("Priority") })
             FilterChip(grouped, { grouped = !grouped }, { Text("Group by course") })
         }
-        if (missed.isEmpty()) Text("Nothing to catch up on.", Modifier.padding(8.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(kind == 0, { kind = 0 }, { Text("All") })
+            FilterChip(kind == 1, { kind = 1 }, { Text("Missed (${missed.count { it.status == AttendanceStatus.MISSED }})") })
+            FilterChip(kind == 2, { kind = 2 }, { Text("Review (${missed.count { it.status == AttendanceStatus.REVIEW }})") })
+        }
+        if (shown.isEmpty()) Text("Nothing to catch up on.", Modifier.padding(8.dp))
         LazyColumn(Modifier.weight(1f).padding(top = 8.dp), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (grouped) {
                 sorted.groupBy { it.courseId }.forEach { (cid, list) ->
                     item(key = "h$cid") {
                         val c = courses.firstOrNull { it.id == cid }
-                        Text("${c?.code ?: ""} · ${list.size} missed", style = MaterialTheme.typography.titleMedium,
+                        Text("${c?.code ?: ""} · ${list.size} to catch up", style = MaterialTheme.typography.titleMedium,
                             color = Color(c?.colorArgb ?: 0xFF888888.toInt()), modifier = Modifier.padding(top = 6.dp))
                     }
                     items(list, key = { it.id }) { o -> ItemRow(o, showCourse = false) }
@@ -119,6 +129,7 @@ private fun MissedRow(
             Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TypeChip(o.component)
+                    Text(if (o.status == AttendanceStatus.REVIEW) "  🔁 Review" else "  ❌ Missed", style = MaterialTheme.typography.labelMedium)
                     if (showCourse) Text("  ${course?.code ?: ""}", color = accent, style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.weight(1f))
                     if (o.priority > 0) Text("!".repeat(o.priority), color = Color(0xFFFF9F0A), fontWeight = FontWeight.Bold)
@@ -130,7 +141,7 @@ private fun MissedRow(
                     label = { Text("Notes (e.g. watch recording)") }, modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = onDone) { Text("Caught up") }
+                    Button(onClick = onDone) { Text(if (o.status == AttendanceStatus.REVIEW) "Reviewed" else "Caught up") }
                     Spacer(Modifier.weight(1f))
                     Box {
                         OutlinedButton(onClick = { menu = true }) { Text("Priority: ${PRIORITY_LABELS[o.priority]} ▾") }

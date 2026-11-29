@@ -20,15 +20,17 @@ import com.keefer.attendance.data.Occurrence
 import kotlinx.coroutines.flow.flowOf
 
 /** Attended / missed numbers for a group of classes. Cancelled and upcoming classes don't count. */
-private class Counts(val attended: Int, val missed: Int, val caughtUp: Int, val toConfirm: Int) {
-    val decided get() = attended + missed          // `missed` includes classes you've since caught up on
-    val percent get() = if (decided == 0) null else attended * 100 / decided
+private class Counts(val attended: Int, val missed: Int, val review: Int, val caughtUp: Int, val toConfirm: Int) {
+    val decided get() = attended + missed + review   // missed / review include classes you've since caught up on
+    /** Score: Attended 100%, Review 50%, Missed 0%. */
+    val percent get() = if (decided == 0) null else (attended * 100 + review * 50) / decided
 }
 
 private fun List<Occurrence>.counts() = Counts(
     attended = count { it.status == AttendanceStatus.ATTENDED },
     missed = count { it.status == AttendanceStatus.MISSED },
-    caughtUp = count { it.status == AttendanceStatus.MISSED && it.caughtUp },
+    review = count { it.status == AttendanceStatus.REVIEW },
+    caughtUp = count { (it.status == AttendanceStatus.MISSED || it.status == AttendanceStatus.REVIEW) && it.caughtUp },
     toConfirm = count { it.status == AttendanceStatus.UNCONFIRMED && !it.ignored }
 )
 
@@ -71,6 +73,7 @@ fun StatsScreen(onBack: () -> Unit) {
         if (occ.isEmpty()) Text("No classes yet. Import your schedule from Settings.")
 
         if (occ.isNotEmpty()) {
+            Text("Score: Attended 100%, Review 50%, Missed 0%. Cancelled and ignored classes aren't counted.", style = MaterialTheme.typography.bodySmall)
             StatCard("Overall", Color(0xFF8E8E93), occ.counts(), big = true) {}
             courses.forEach { c ->
                 val mine = occ.filter { it.courseId == c.id }
@@ -122,7 +125,7 @@ private fun StatRow(label: String, k: Counts) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Text(
-                "${k.attended}/${k.decided}" + (k.percent?.let { " · $it%" } ?: ""),
+                "${k.attended}/${k.decided}" + (if (k.review > 0) " (+${k.review} review)" else "") + (k.percent?.let { " · $it%" } ?: ""),
                 style = MaterialTheme.typography.bodyMedium, color = pctColor(k.percent)
             )
         }
@@ -134,7 +137,9 @@ private fun StatRow(label: String, k: Counts) {
 }
 
 private fun summary(k: Counts): String {
-    val parts = mutableListOf("${k.attended} attended", "${k.missed} missed")
+    val parts = mutableListOf("${k.attended} attended")
+    if (k.review > 0) parts += "${k.review} review"
+    parts += "${k.missed} missed"
     if (k.caughtUp > 0) parts += "${k.caughtUp} caught up"
     if (k.toConfirm > 0) parts += "${k.toConfirm} to confirm"
     return parts.joinToString(" · ")

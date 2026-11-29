@@ -68,6 +68,7 @@ fun UnconfirmedScreen(onBack: () -> Unit) {
         o, courses.firstOrNull { it.id == o.courseId }, showCourse, ignoredTab = tab == 1,
         onYes = { answer(o, AttendanceStatus.ATTENDED) },
         onNo = { answer(o, AttendanceStatus.MISSED) },
+        onReview = { answer(o, AttendanceStatus.REVIEW) },
         onIgnore = { setIgnored(o, tab == 0) }
     )
 
@@ -150,7 +151,7 @@ fun UnconfirmedScreen(onBack: () -> Unit) {
 @Composable
 private fun ConfirmRow(
     o: Occurrence, c: Course?, showCourse: Boolean, ignoredTab: Boolean,
-    onYes: () -> Unit, onNo: () -> Unit, onIgnore: () -> Unit
+    onYes: () -> Unit, onNo: () -> Unit, onReview: () -> Unit, onIgnore: () -> Unit
 ) {
     val accent = Color(c?.colorArgb ?: 0xFF888888.toInt())
     val days = ChronoUnit.DAYS.between(o.date, LocalDate.now())
@@ -170,6 +171,7 @@ private fun ConfirmRow(
                     Button(onClick = onYes, modifier = Modifier.weight(1f)) { Text("✓ Attended") }
                     OutlinedButton(onClick = onNo, modifier = Modifier.weight(1f)) { Text("✗ Missed") }
                 }
+                FilledTonalButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) { Text("🔁 Attended, need to review") }
                 TextButton(onClick = onIgnore) {
                     Text(if (ignoredTab) "Move back to To confirm" else "🔕 Ignore for now")
                 }

@@ -24,6 +24,7 @@ object Notifier {
     const val SUMMARY_CHANNEL = "summary"
     const val ACTION_YES = "com.keefer.attendance.YES"
     const val ACTION_NO = "com.keefer.attendance.NO"
+    const val ACTION_REVIEW = "com.keefer.attendance.REVIEW"
     const val EXTRA_ID = "occurrenceId"
 
     /** Tapping a notification opens the app straight on that screen. */
@@ -49,7 +50,7 @@ object Notifier {
         ) return
 
         fun action(act: String, offset: Int): PendingIntent = PendingIntent.getBroadcast(
-            ctx, (o.id * 2 + offset).toInt(),
+            ctx, (o.id * 3 + offset).toInt(),
             Intent(ctx, AttendanceActionReceiver::class.java).setAction(act).putExtra(EXTRA_ID, o.id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -62,6 +63,7 @@ object Notifier {
             .setAutoCancel(true)
             .addAction(0, "Yes", action(ACTION_YES, 0))
             .addAction(0, "No", action(ACTION_NO, 1))
+            .addAction(0, "Review", action(ACTION_REVIEW, 2))
             .build()
         NotificationManagerCompat.from(ctx).notify(o.id.toInt(), n)
     }
@@ -75,7 +77,7 @@ object Notifier {
         val open = openApp(ctx, if (toConfirm > 0) "confirm" else "missed", if (toConfirm > 0) 100 else 101)
         val text = listOfNotNull(
             if (toConfirm > 0) "$toConfirm to confirm" else null,
-            if (missed > 0) "$missed missed to catch up" else null
+            if (missed > 0) "$missed to catch up" else null
         ).joinToString(" · ").let { base -> if (warnings.isEmpty()) base else base + "\n" + warnings.joinToString("\n") }
         val n = NotificationCompat.Builder(ctx, SUMMARY_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
@@ -94,7 +96,11 @@ class AttendanceActionReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getLongExtra(Notifier.EXTRA_ID, -1)
         if (id < 0) return
-        val status = if (intent.action == Notifier.ACTION_YES) AttendanceStatus.ATTENDED else AttendanceStatus.MISSED
+        val status = when (intent.action) {
+            Notifier.ACTION_YES -> AttendanceStatus.ATTENDED
+            Notifier.ACTION_REVIEW -> AttendanceStatus.REVIEW
+            else -> AttendanceStatus.MISSED
+        }
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
