@@ -44,8 +44,22 @@ object Prefs {
     /** Web sync: server address, the secret sync token, and when it last worked. Never part of backups. */
     fun syncUrl(ctx: Context) = sp(ctx).getString("syncUrl", "https://attendance.kcarriere.cc") ?: ""
     fun setSyncUrl(ctx: Context, v: String) = sp(ctx).edit().putString("syncUrl", v).apply()
-    fun syncToken(ctx: Context) = sp(ctx).getString("syncToken", "") ?: ""
-    fun setSyncToken(ctx: Context, v: String) = sp(ctx).edit().putString("syncToken", v).apply()
+    private fun secrets(ctx: Context) = ctx.getSharedPreferences("sync_secret", Context.MODE_PRIVATE)
+    fun syncToken(ctx: Context): String {
+        val own = secrets(ctx).getString("syncToken", "") ?: ""
+        if (own.isNotEmpty()) return own
+        // one-time move of a token saved by an older version
+        val old = sp(ctx).getString("syncToken", "") ?: ""
+        if (old.isNotEmpty()) {
+            secrets(ctx).edit().putString("syncToken", old).apply()
+            sp(ctx).edit().remove("syncToken").apply()
+        }
+        return old
+    }
+    fun setSyncToken(ctx: Context, v: String) {
+        secrets(ctx).edit().putString("syncToken", v).apply()
+        sp(ctx).edit().remove("syncToken").apply()
+    }
     /** Upload automatically after changes and when the app opens (needs a token). On by default. */
     fun autoSync(ctx: Context) = sp(ctx).getBoolean("autoSync", true)
     fun setAutoSync(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("autoSync", v).apply()
