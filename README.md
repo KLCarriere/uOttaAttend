@@ -98,7 +98,7 @@ This part is optional. You need a Cloudflare account and a domain on Cloudflare.
 - **Cloudflare Access** in front of the page and the `/data/*` routes, so only you can open the site and edit.
 - The phone's sync API under `/api/*`, which bypasses Access and is protected by a **Bearer token** instead.
 
-**Steps** (run the commands from the `worker/` folder)
+**Steps** (starting in the repository's top folder)
 
 1. Install the tools:
    ```
@@ -155,9 +155,7 @@ When the phone uploads a snapshot it tells the server which queued edits it has 
 | `Sync.kt`, `WebEdits.kt`, `BackgroundCheck.kt` | Web sync, applying queued web edits, 15-minute background check |
 | `Prefs.kt` | Settings and sync state |
 | `MainActivity.kt` | App entry point |
-| `worker/` (or your Worker folder) | Cloudflare Worker and web page |
-
-Adjust this table to match your repository.
+| `worker/` | Cloudflare Worker (`src/index.js`), web page (`public/index.html`), database schema and `wrangler.jsonc` |
 
 ---
 
