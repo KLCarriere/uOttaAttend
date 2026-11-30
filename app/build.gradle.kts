@@ -57,4 +57,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.pdfbox.android)
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

@@ -105,6 +105,8 @@ class AttendanceActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 AppDatabase.get(ctx).dao().setStatus(id, status)
+                NotificationManagerCompat.from(ctx).cancel(id.toInt())
+                AutoSync.pushNow(ctx)
             } finally {
                 NotificationManagerCompat.from(ctx).cancel(id.toInt())
                 pending.finish()

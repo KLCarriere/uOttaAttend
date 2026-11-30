@@ -100,7 +100,7 @@ object Scheduler {
 class ClassEndReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch { try { Scheduler.run(ctx) } finally { pending.finish() } }
+        CoroutineScope(Dispatchers.IO).launch { try { Scheduler.run(ctx); AutoSync.pushNow(ctx) } finally { pending.finish() } }
     }
 }
 

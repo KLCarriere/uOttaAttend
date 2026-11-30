@@ -29,6 +29,7 @@ fun ImportScreen(onBack: () -> Unit = {}) {
     var busy by remember { mutableStateOf(false) }
     var raw by remember { mutableStateOf("") }
     var duplicateOf by remember { mutableStateOf<Term?>(null) }   // an existing semester with the same name
+    var photo by remember { mutableStateOf(false) }               // showing the "import from a photo" screen
     var pastAttended by remember { mutableStateOf(false) }       // classes before today start as Attended instead of "to confirm"
     val clipboard = LocalClipboardManager.current
 
@@ -65,6 +66,11 @@ fun ImportScreen(onBack: () -> Unit = {}) {
         }
     }
 
+    if (photo) {
+        PhotoImportScreen(onBack = { photo = false }, onDone = { parsed = it; message = null; photo = false })
+        return
+    }
+
     Column(
         Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -75,6 +81,8 @@ fun ImportScreen(onBack: () -> Unit = {}) {
         Button(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy) {
             Text(if (busy) "Reading…" else "Choose schedule PDF")
         }
+
+        OutlinedButton(onClick = { photo = true }, enabled = !busy) { Text("Import from a photo or screenshot") }
 
         message?.let { Text(it) }
         if (raw.isNotEmpty()) OutlinedButton(onClick = { clipboard.setText(AnnotatedString(raw)) }) { Text("Copy extracted text") }

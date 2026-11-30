@@ -41,6 +41,26 @@ object Prefs {
     fun hoursMode(ctx: Context) = sp(ctx).getInt("hoursMode", 0)
     fun setHoursMode(ctx: Context, v: Int) = sp(ctx).edit().putInt("hoursMode", v).apply()
 
+    /** Web sync: server address, the secret sync token, and when it last worked. Never part of backups. */
+    fun syncUrl(ctx: Context) = sp(ctx).getString("syncUrl", "https://attendance.kcarriere.cc") ?: ""
+    fun setSyncUrl(ctx: Context, v: String) = sp(ctx).edit().putString("syncUrl", v).apply()
+    fun syncToken(ctx: Context) = sp(ctx).getString("syncToken", "") ?: ""
+    fun setSyncToken(ctx: Context, v: String) = sp(ctx).edit().putString("syncToken", v).apply()
+    /** Upload automatically after changes and when the app opens (needs a token). On by default. */
+    fun autoSync(ctx: Context) = sp(ctx).getBoolean("autoSync", true)
+    fun setAutoSync(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("autoSync", v).apply()
+    /** Why the most recent upload failed ("" = it worked). */
+    fun syncError(ctx: Context) = sp(ctx).getString("syncError", "") ?: ""
+    fun setSyncError(ctx: Context, v: String) = sp(ctx).edit().putString("syncError", v).apply()
+    /** Highest website edit already applied on this phone (so none is applied twice). */
+    fun appliedSeq(ctx: Context) = sp(ctx).getLong("appliedSeq", 0L)
+    fun setAppliedSeq(ctx: Context, v: Long) = sp(ctx).edit().putLong("appliedSeq", v).apply()
+    /** Temporary ids used by website edits -> the real ids the phone gave those new rows (JSON object). */
+    fun idMap(ctx: Context) = sp(ctx).getString("idMap", "{}") ?: "{}"
+    fun setIdMap(ctx: Context, v: String) = sp(ctx).edit().putString("idMap", v).apply()
+    fun lastSync(ctx: Context) = sp(ctx).getString("lastSync", "") ?: ""
+    fun setLastSync(ctx: Context, v: String) = sp(ctx).edit().putString("lastSync", v).apply()
+
     /** Time of the daily summary for unanswered / missed classes. */
     fun summaryTime(ctx: Context): LocalTime = LocalTime.of(sp(ctx).getInt("sumH", 8), sp(ctx).getInt("sumM", 0))
     fun setSummaryTime(ctx: Context, t: LocalTime) =

@@ -135,6 +135,7 @@ fun SettingsScreen(onBack: () -> Unit, onImport: () -> Unit, onDaysOff: () -> Un
         Button(onClick = onDaysOff) { Text("Days off (reading week, holidays)") }
         Button(onClick = onImport) { Text("Import schedule PDF") }
         BackupSection()
+        SyncSection()
         OutlinedButton(onClick = { scope.launch(Dispatchers.IO) { Scheduler.scheduleTest(ctx) } }) {
             Text("Test: class ending in 1 min")
         }

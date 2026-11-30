@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             Scheduler.run(applicationContext)
         }
+        BackgroundCheck.schedule(applicationContext)   // keeps the 15-minute web-edits check running
+        AutoSync.request(applicationContext, 1500)   // opening the app uploads the latest
         Notifier.createChannel(this)
         if (android.os.Build.VERSION.SDK_INT >= 33) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         setContent {

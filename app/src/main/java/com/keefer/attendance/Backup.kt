@@ -37,7 +37,7 @@ import java.time.LocalDateTime
 object Backup {
     private const val FORMAT = 2
 
-    suspend fun export(ctx: Context, uri: Uri) = withContext(Dispatchers.IO) {
+    private suspend fun build(ctx: Context, forSync: Boolean): JSONObject {
         val h = AppDatabase.get(ctx).historyDao()
         val root = JSONObject()
         root.put("app", "attendance"); root.put("format", FORMAT); root.put("savedAt", LocalDateTime.now().toString())
@@ -55,7 +55,7 @@ object Backup {
             .put("component", it.component.name).put("section", it.section).put("dow", it.dayOfWeek.value)
             .put("start", it.startTime.toString()).put("end", it.endTime.toString()).put("room", it.room)
             .put("instructor", it.instructor).put("from", it.startDate.toString()).put("to", it.endDate.toString()) }))
-        root.put("occurrences", JSONArray(h.occurrences().map { JSONObject().put("id", it.id).put("courseId", it.courseId)
+        root.put("occurrences", JSONArray(h.occurrences().filter { !forSync || it.title != "TEST CLASS" }.map { JSONObject().put("id", it.id).put("courseId", it.courseId)
             .put("meetingId", it.meetingId ?: JSONObject.NULL).put("kind", it.kind.name).put("component", it.component.name)
             .put("title", it.title).put("date", it.date.toString()).put("start", it.startTime.toString())
             .put("end", it.endTime.toString()).put("room", it.room).put("status", it.status.name)
@@ -63,8 +63,16 @@ object Backup {
         root.put("offPeriods", JSONArray(h.offPeriods().map { JSONObject().put("id", it.id).put("termId", it.termId)
             .put("label", it.label).put("start", it.startDate.toString()).put("end", it.endDate.toString())
             .put("cancelled", it.cancelled) }))
+        return root
+    }
+
+    suspend fun export(ctx: Context, uri: Uri) = withContext(Dispatchers.IO) {
+        val root = build(ctx, false)
         ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(root.toString(1).toByteArray()) }
     }
+
+    /** Compact copy of everything for the web (leaves out the debug TEST CLASS). */
+    suspend fun snapshotJson(ctx: Context): String = withContext(Dispatchers.IO) { build(ctx, true).toString() }
 
     /** Replaces ALL current data with the file's. Throws (and changes nothing) if the file is not a valid backup. */
     suspend fun import(ctx: Context, uri: Uri) = withContext(Dispatchers.IO) {

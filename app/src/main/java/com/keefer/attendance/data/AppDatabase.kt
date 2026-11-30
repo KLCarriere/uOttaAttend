@@ -98,6 +98,22 @@ interface AttendanceDao {
     @Query("UPDATE occurrences SET status = 'CANCELLED' WHERE id IN (:ids)")
     suspend fun cancelIds(ids: List<Long>)
 
+    // ---- used when applying edits made on the website ----
+    @Query("SELECT * FROM terms ORDER BY startDate DESC")
+    suspend fun termsNow(): List<Term>
+
+    @Query("UPDATE terms SET name = :name, startDate = :start, endDate = :end WHERE id = :id")
+    suspend fun updateTerm(id: Long, name: String, start: LocalDate, end: LocalDate)
+
+    @Query("SELECT * FROM meetings WHERE id = :id")
+    suspend fun meeting(id: Long): Meeting?
+
+    @Query("DELETE FROM meetings WHERE id = :id")
+    suspend fun deleteMeeting(id: Long)
+
+    @Query("SELECT * FROM off_periods")
+    suspend fun offPeriodsNow(): List<OffPeriod>
+
     @Query("DELETE FROM terms WHERE id = :id")
     suspend fun deleteTerm(id: Long)
 
@@ -176,7 +192,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "attendance.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it; com.keefer.attendance.AutoSync.watch(it, context) }
             }
     }
 }
