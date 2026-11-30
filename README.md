@@ -169,3 +169,7 @@ When the phone uploads a snapshot it tells the server which queued edits it has 
 - Importing a PDF with a different term name creates a new term.
 - Restoring from a backup file has only had limited testing.
 - The app is built for personal use and has not been published to the Play Store. The uOttawa logo is a registered trademark, so don't redistribute the icon.
+
+## License
+
+Code is released into the public domain under [The Unlicense](LICENSE). The University of Ottawa logo used in the app icon is a trademark of the University of Ottawa and is not covered by this license.
