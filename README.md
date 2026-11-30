@@ -165,9 +165,7 @@ When the phone uploads a snapshot it tells the server which queued edits it has 
 
 ## Known limitations
 - Photo import is tuned on the uOttawa Student Center list and Apple Calendar's weekly view. Other calendar apps and paper photos may need more edits on the review screen.
-- Removing an older days-off entry restores the whole range.
 - Importing a PDF with a different term name creates a new term.
-- Restoring from a backup file has only had limited testing.
 - The app is built for personal use and has not been published to the Play Store. The uOttawa logo is a registered trademark, so don't redistribute the icon.
 
 ## License
