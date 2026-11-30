@@ -105,22 +105,26 @@ This part is optional. You need a Cloudflare account and a domain on Cloudflare.
    cd worker
    npm install
    ```
-2. Create the database, then paste the `database_id` it prints into `wrangler.jsonc`, and create the table:
+2. Make your own config file. `wrangler.example.jsonc` holds placeholders. Copy it to `wrangler.jsonc` (this file is git-ignored, so your real values never get committed):
+   ```
+   cp wrangler.example.jsonc wrangler.jsonc
+   ```
+3. Create the database, paste the `database_id` it prints into your `wrangler.jsonc`, and create the table:
    ```
    npx wrangler d1 create attendance-db
    npx wrangler d1 execute attendance-db --remote --file=schema.sql
    ```
-3. In `wrangler.jsonc`, change the domain under `routes`, and set `TEAM_DOMAIN` and `POLICY_AUD` to the values from your own Cloudflare Zero Trust Access application. The ones in the file belong to the original author.
-4. Set the sync secret. Enter it at the prompt, not on the command line:
+4. In your `wrangler.jsonc`, set the domain under `routes` to a subdomain you own on Cloudflare, and set `TEAM_DOMAIN` and `POLICY_AUD` to the values from your own Cloudflare Zero Trust Access application.
+5. Set the sync secret. Enter it at the prompt, not on the command line:
    ```
    npx wrangler secret put SYNC_TOKEN
    ```
-5. Deploy:
+6. Deploy:
    ```
    npx wrangler deploy
    ```
-6. In Cloudflare Zero Trust, create an Access application for the domain. Add a **bypass** policy for the `/api/*` path so the phone can reach it, and an allow policy for yourself on everything else.
-7. In the app's Settings, enter the web address and the same token, then turn on **Auto sync** or tap **Sync to web now**.
+7. In Cloudflare Zero Trust, create an Access application for the domain. Add a **bypass** policy for the `/api/*` path so the phone can reach it, and an allow policy for yourself on everything else.
+8. In the app's Settings, enter the web address and the same token, then turn on **Auto sync** or tap **Sync to web now**. The web address is the one you set up in step 4, for example https://attendance.example.com.
 
 **Routes**
 
@@ -155,7 +159,7 @@ When the phone uploads a snapshot it tells the server which queued edits it has 
 | `Sync.kt`, `WebEdits.kt`, `BackgroundCheck.kt` | Web sync, applying queued web edits, 15-minute background check |
 | `Prefs.kt` | Settings and sync state |
 | `MainActivity.kt` | App entry point |
-| `worker/` | Cloudflare Worker (`src/index.js`), web page (`public/index.html`), database schema and `wrangler.jsonc` |
+| `worker/` | Cloudflare Worker (`src/index.js`), web page (`public/index.html`), database schema and `wrangler.example.jsonc` |
 
 ---
 
