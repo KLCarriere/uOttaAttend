@@ -42,7 +42,7 @@ object Prefs {
     fun setHoursMode(ctx: Context, v: Int) = sp(ctx).edit().putInt("hoursMode", v).apply()
 
     /** Web sync: server address, the secret sync token, and when it last worked. Never part of backups. */
-    fun syncUrl(ctx: Context) = sp(ctx).getString("syncUrl", "https://attendance.kcarriere.cc") ?: ""
+    fun syncUrl(ctx: Context) = sp(ctx).getString("syncUrl", "") ?: ""
     fun setSyncUrl(ctx: Context, v: String) = sp(ctx).edit().putString("syncUrl", v).apply()
     private fun secrets(ctx: Context) = ctx.getSharedPreferences("sync_secret", Context.MODE_PRIVATE)
     fun syncToken(ctx: Context): String {
