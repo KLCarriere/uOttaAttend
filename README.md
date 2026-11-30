@@ -98,15 +98,29 @@ This part is optional. You need a Cloudflare account and a domain on Cloudflare.
 - **Cloudflare Access** in front of the page and the `/data/*` routes, so only you can open the site and edit.
 - The phone's sync API under `/api/*`, which bypasses Access and is protected by a **Bearer token** instead.
 
-**Steps**
-1. Create a D1 database and a Worker with static assets (see `wrangler.toml`; use your own database ID).
-2. Set the sync secret. Enter it at the prompt, not on the command line:
+**Steps** (run the commands from the `worker/` folder)
+
+1. Install the tools:
+   ```
+   cd worker
+   npm install
+   ```
+2. Create the database, then paste the `database_id` it prints into `wrangler.jsonc`, and create the table:
+   ```
+   npx wrangler d1 create attendance-db
+   npx wrangler d1 execute attendance-db --remote --file=schema.sql
+   ```
+3. In `wrangler.jsonc`, change the domain under `routes`, and set `TEAM_DOMAIN` and `POLICY_AUD` to the values from your own Cloudflare Zero Trust Access application. The ones in the file belong to the original author.
+4. Set the sync secret. Enter it at the prompt, not on the command line:
    ```
    npx wrangler secret put SYNC_TOKEN
    ```
-3. Deploy: `npx wrangler deploy`.
-4. In Cloudflare Zero Trust, create an Access application for the domain. Add a **bypass** policy for the `/api/*` path so the phone can reach it, and an allow policy for yourself on everything else.
-5. In the app's Settings, enter the web address and the same token, then turn on **Auto sync** or tap **Sync to web now**.
+5. Deploy:
+   ```
+   npx wrangler deploy
+   ```
+6. In Cloudflare Zero Trust, create an Access application for the domain. Add a **bypass** policy for the `/api/*` path so the phone can reach it, and an allow policy for yourself on everything else.
+7. In the app's Settings, enter the web address and the same token, then turn on **Auto sync** or tap **Sync to web now**.
 
 **Routes**
 
