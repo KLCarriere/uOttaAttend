@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance</title>
+<style>
+:root { --bg:#161211; --card:#241e1c; --text:#f1ebe9; --muted:#a39a97; --line:rgba(255,255,255,.13); --accent:#f4b98f; --chip:#3a302d; }
+:root[data-theme=light] { --bg:#fffbff; --card:#f4eceb; --text:#201a19; --muted:#6b5f5c; --line:rgba(0,0,0,.15); --accent:#8d4f20; --chip:#e8dcd9; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+button { font: inherit; color: var(--text); background: var(--chip); border: 1px solid var(--line); border-radius: 18px; padding: 5px 13px; cursor: pointer; }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+button.plain { background: none; border: none; color: var(--accent); }
+header { padding: 10px 14px 6px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+h1 { font-size: 20px; margin: 0; font-weight: 600; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; }
+.muted { color: var(--muted); font-size: 12px; }
+#exams { padding: 0 14px 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { border-radius: 14px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px 8px; }
+.scroller { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); position: relative; }
+.heads { display: flex; padding-left: 36px; position: sticky; top: 0; background: var(--bg); z-index: 5; border-bottom: 1px solid var(--line); }
+.heads div { flex: 1; text-align: center; padding: 4px 0; font-size: 12px; cursor: pointer; }
+.heads div.today { color: var(--accent); font-weight: 700; }
+.body { display: flex; position: relative; }
+.gutter { width: 36px; flex: none; }
+.gutter div { font-size: 10px; color: var(--muted); padding-left: 4px; }
+.col { flex: 1; position: relative; border-left: 1px solid var(--line); }
+.hline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.blk { position: absolute; border-radius: 5px; padding: 2px 4px; overflow: hidden; cursor: pointer; font-size: 11px; line-height: 1.25; }
+.blk b { font-size: 12px; }
+.tag { display: inline-block; background: rgba(0,0,0,.4); color: #fff; border-radius: 9px; padding: 0 5px; font-size: 10px; font-weight: 700; margin: 0 2px; white-space: nowrap; }
+.now { position: absolute; left: 0; right: 0; height: 2px; background: red; z-index: 3; }
+.mgrid { display: grid; grid-template-columns: repeat(7, 1fr); flex: 1; min-height: 0; border-top: 1px solid var(--line); grid-template-rows: auto repeat(6, 1fr); }
+.mgrid .mh { text-align: center; font-size: 12px; padding: 3px 0; }
+.cell { border: .5px solid var(--line); padding: 2px; cursor: pointer; overflow: hidden; min-height: 54px; }
+.cell .n { font-size: 12px; }
+.cell.today .n { color: var(--accent); font-weight: 700; }
+.cell.out .n { opacity: .4; }
+.dots { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.panel { overflow-y: auto; padding: 6px 6px 20px; display: flex; flex-direction: column; gap: 10px; }
+.card { background: var(--card); border-radius: 12px; padding: 10px 12px 10px 14px; border-left: 5px solid #888; }
+.card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 4px 0; }
+.bar i { display: block; height: 100%; }
+.pct { float: right; font-size: 20px; font-weight: 700; }
+.srow { display: flex; justify-content: space-between; font-size: 13px; margin-top: 6px; }
+#modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+#modal .box { background: var(--card); border-radius: 16px; padding: 16px; max-width: 420px; width: 100%; }
+.err { padding: 20px; color: #ff6b61; }
+#modal .box { max-height: 92vh; overflow-y: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+label.f { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+input, select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-top: 2px; }
+textarea { min-height: 64px; resize: vertical; }
+.two { display: flex; gap: 8px; } .two > * { flex: 1; }
+.warn { color: #ff9f0a; font-size: 12px; margin-top: 8px; }
+button.danger { color: #ff453a; }
+#pending { color: #ff9f0a; font-size: 12px; }
+.blk.pend { outline: 1px dashed #ff9f0a; outline-offset: -1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Attendance</h1>
+  <div class="row" id="nav"></div>
+  <div class="row" id="views"></div>
+  <div class="grow"></div>
+  <div class="row" id="tabs"></div>
+  <span id="pending"></span>
+  <span class="muted" id="synced"></span>
+</header>
+<div id="exams"></div>
+<main id="main"></main>
+<div id="modal"><div class="box" id="mbox"></div></div>
+
+<script>
+"use strict";
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const el = (tag, props, ...kids) => {
+  const e = document.createElement(tag);
+  Object.assign(e, props || {});
+  for (const k of kids.flat()) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+};
+const D = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const mins = (t) => { const [h, m] = t.split(":"); return +h * 60 + +m; };
+const hhmm = (t) => t.slice(0, 5);
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const rgba = (argb, a) => { const c = argb >>> 0; return `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`; };
+const solid = (argb) => rgba(argb, 1);
+
+// ---------- state ----------
+let snap = null, data = null, raw = null, pending = [], busy = false;
+let view = "week", tab = "cal", focus = new Date();
+let statsTerm = null, mTerm = null;
+let courseById = {}, jsFirst = 0, hoursMode = 0;
+
+function setup() {
+  const s = data.settings || {};
+  const theme = s.theme === 1 ? "light" : s.theme === 2 ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : "dark";
+  document.documentElement.dataset.theme = theme;
+  jsFirst = (s.weekStart || 7) % 7;
+  hoursMode = s.hoursMode || 0;
+  courseById = Object.fromEntries(data.courses.map((c) => [c.id, c]));
+  data.occurrences = data.occurrences.filter((o) => o.title !== "TEST CLASS");
+}
+const weekStart = (d) => addDays(d, -((d.getDay() - jsFirst + 7) % 7));
+
+// ---------- edits: shown right away, then picked up by the phone ----------
+let tmpN = 0;
+const newTmp = () => -(Date.now() * 1000 + (tmpN++ % 1000));          // temporary id for a row the phone hasn't created yet
+const capWord = (c) => c[0] + c.slice(1).toLowerCase();
+const normCode = (c) => c.trim().replace(" - ", "-");
+const toArgb = (hex) => (0xFF000000 | parseInt(hex.slice(1), 16)) | 0;
+const toHex = (c) => "#" + ((c >>> 0) & 0xFFFFFF).toString(16).padStart(6, "0");
+
+function applyOp(d, op) {
+  const find = (id) => d.occurrences.find((o) => o.id === id);
+  const lists = () => { d.missLimits = d.missLimits || []; };
+  const dropCourse = (id) => {
+    d.courses = d.courses.filter((c) => c.id !== id); d.occurrences = d.occurrences.filter((o) => o.courseId !== id);
+    d.meetings = d.meetings.filter((m) => m.courseId !== id); lists(); d.missLimits = d.missLimits.filter((l) => l.courseId !== id);
+  };
+  const termCourses = (termId) => new Set(d.courses.filter((c) => c.termId === termId).map((c) => c.id));
+  lists();
+  switch (op.t) {
+    case "occ.set": {
+      const o = find(op.id); if (!o) return;
+      if (op.status) { o.status = op.status; o.caughtUp = false; o.ignored = false; }
+      for (const k of ["caughtUp", "ignored", "priority", "note"]) if (op[k] !== undefined) o[k] = op[k];
+      o._pend = true; return;
+    }
+    case "occ.edit": {
+      const o = find(op.id); if (!o) return;
+      for (const k of ["title", "date", "start", "end", "room"]) if (op[k] !== undefined) o[k] = op[k];
+      o._pend = true; return;
+    }
+    case "occ.add":
+      d.occurrences.push({ id: op.tmp, courseId: op.courseId, meetingId: null, kind: op.kind, component: op.component, title: op.title,
+        date: op.date, start: op.start, end: op.end, room: op.room, status: "UPCOMING", caughtUp: false, note: "", priority: 0, ignored: false, _pend: true });
+      return;
+    case "occ.del": d.occurrences = d.occurrences.filter((o) => o.id !== op.id); return;
+
+    case "course.add": d.courses.push({ id: op.tmp, termId: op.termId, code: normCode(op.code), title: op.title.trim(), color: op.color, _pend: true }); return;
+    case "course.edit": {
+      const c = d.courses.find((x) => x.id === op.id); if (!c) return;
+      const old = c.code;
+      if (op.code !== undefined) c.code = normCode(op.code);
+      if (op.title !== undefined) c.title = op.title.trim();
+      if (op.color !== undefined) c.color = op.color;
+      if (c.code !== old) d.occurrences.filter((o) => o.courseId === c.id && o.title.startsWith(old)).forEach((o) => { o.title = c.code + o.title.slice(old.length); });
+      c._pend = true; return;
+    }
+    case "course.del": dropCourse(op.id); return;
+    case "limits.set":
+      d.missLimits = d.missLimits.filter((l) => l.courseId !== op.courseId);
+      op.limits.forEach((l, i) => d.missLimits.push({ id: -(i + 1), courseId: op.courseId, components: l.components, max: l.max, _pend: true }));
+      return;
+
+    case "term.add": d.terms.push({ id: op.tmp, name: op.name.trim(), start: op.start, end: op.end, _pend: true }); return;
+    case "term.edit": {
+      const t = d.terms.find((x) => x.id === op.id); if (!t) return;
+      if (op.name !== undefined) t.name = op.name.trim();
+      if (op.start !== undefined) t.start = op.start;
+      if (op.end !== undefined) t.end = op.end;
+      t._pend = true; return;
+    }
+    case "term.del": {
+      d.courses.filter((c) => c.termId === op.id).forEach((c) => dropCourse(c.id));
+      d.terms = d.terms.filter((t) => t.id !== op.id); d.offPeriods = d.offPeriods.filter((p) => p.termId !== op.id); return;
+    }
+
+    case "off.add": {
+      const ts = [...d.terms].sort((a, b) => b.start.localeCompare(a.start));
+      const term = ts.find((t) => op.start >= t.start && op.start <= t.end) || ts[0]; if (!term) return;
+      const ids = termCourses(term.id);
+      const hit = d.occurrences.filter((o) => ids.has(o.courseId) && o.date >= op.start && o.date <= op.end && o.status !== "CANCELLED");
+      const saved = hit.length ? hit.map((o) => `${o.id}:${o.status}:${o.caughtUp ? 1 : 0}`).join(",") : "-";
+      hit.forEach((o) => { o.status = "CANCELLED"; o._pend = true; });
+      d.offPeriods.push({ id: op.tmp, termId: term.id, label: op.label.trim() || "Day off", start: op.start, end: op.end, cancelled: saved, _pend: true });
+      return;
+    }
+    case "off.del": {
+      const p = d.offPeriods.find((x) => x.id === op.id); if (!p) return;
+      d.offPeriods = d.offPeriods.filter((x) => x.id !== op.id);
+      const cancelled = p.cancelled || "";
+      if (!cancelled.trim()) {
+        const ids = termCourses(p.termId);
+        d.occurrences.filter((o) => ids.has(o.courseId) && o.status === "CANCELLED" && o.date >= p.start && o.date <= p.end).forEach((o) => { o.status = "UPCOMING"; o._pend = true; });
+      } else if (cancelled !== "-") {
+        for (const entry of cancelled.split(",")) {
+          const [id, st, cu] = entry.split(":"); const o = find(Number(id));
+          if (o && o.status === "CANCELLED") { o.status = st; o.caughtUp = cu === "1"; o._pend = true; }
+        }
+      }
+      return;
+    }
+
+    case "meeting.add": {
+      const course = d.courses.find((c) => c.id === op.courseId); if (!course) return;
+      d.meetings.push({ id: op.tmp, courseId: op.courseId, component: op.component, section: op.section.trim(), dow: op.dow, start: op.start, end: op.end,
+        room: op.room.trim(), instructor: "", from: op.from, to: op.to, _pend: true });
+      const offs = d.offPeriods.filter((p) => p.termId === course.termId);
+      let day = D(op.from); const last = D(op.to); let k = 0; const now = new Date();
+      while (day.getDay() !== op.dow % 7) day = addDays(day, 1);
+      while (day <= last) {
+        const date = iso(day);
+        const over = new Date(`${date}T${op.end}:00`) < now;
+        const off = offs.some((p) => date >= p.start && date <= p.end);
+        d.occurrences.push({ id: op.tmp - (++k), courseId: course.id, meetingId: op.tmp, kind: "CLASS", component: op.component,
+          title: `${course.code} - ${op.section.trim()} ${capWord(op.component)}`, date, start: op.start, end: op.end, room: op.room.trim(),
+          status: off ? "CANCELLED" : over ? "UNCONFIRMED" : "UPCOMING", caughtUp: false, note: "", priority: 0, ignored: false, _pend: true });
+        day = addDays(day, 7);
+      }
+      return;
+    }
+    case "meeting.times": {
+      const m = d.meetings.find((x) => x.id === op.id); if (!m) return;
+      const course = d.courses.find((c) => c.id === m.courseId); if (!course) return;
+      m.start = op.start; m.end = op.end; m.room = op.room.trim(); m._pend = true;
+      d.occurrences.filter((o) => o.meetingId === m.id && o.date >= op.from).forEach((o) => {
+        o.start = op.start; o.end = op.end; o.room = op.room.trim(); o.title = `${course.code} - ${m.section} ${capWord(m.component)}`; o._pend = true;
+      });
+      return;
+    }
+    case "meeting.del":
+      d.meetings = d.meetings.filter((m) => m.id !== op.id); d.occurrences = d.occurrences.filter((o) => o.meetingId !== op.id); return;
+  }
+}
+function rebuild() {
+  data = structuredClone(raw);
+  for (const e of pending) applyOp(data, e.op);
+  setup();
+}
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "content-type": "application/json", "x-requested-with": "attendance-web" }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) throw new Error(j.error || "Could not save (" + r.status + ")");
+  return j;
+}
+/** Queues one edit. Returns true on success; shows the reason in the open dialog otherwise. */
+async function send(op) {
+  if (busy) return false;
+  busy = true;
+  try {
+    const j = await post("/data/edit", { op });
+    pending.push({ seq: j.seq, op });
+    rebuild(); render();
+    return true;
+  } catch (e) {
+    const w = $("mbox").querySelector(".warn") || el("div", { className: "warn" });
+    w.textContent = "⚠ " + e.message; $("mbox").append(w);
+    return false;
+  } finally { busy = false; }
+}
+async function undoLast() {
+  const last = pending[pending.length - 1]; if (!last || busy) return;
+  busy = true;
+  try { await post("/data/edit/cancel", { seq: last.seq }); pending.pop(); rebuild(); render(); } catch (e) { alert(e.message); }
+  finally { busy = false; }
+}
+
+// ---------- describing a class (same wording as the phone) ----------
+function describe(o) {
+  let emoji, label, short;
+  if (o.kind === "MIDTERM") [emoji, label, short] = ["📝", "Midterm", "Mid"];
+  else if (o.kind === "QUIZ") [emoji, label, short] = ["📝", "Quiz", "Quiz"];
+  else if (o.kind === "EXTRA_LAB") [emoji, label, short] = ["🧪", "Extra lab", "Lab+"];
+  else if (o.kind === "OTHER") [emoji, label, short] = ["⭐", "Other", "Misc"];
+  else if (o.component === "LECTURE") [emoji, label, short] = ["📖", "Lecture", "Lec"];
+  else if (o.component === "LABORATORY") [emoji, label, short] = ["🧪", "Lab", "Lab"];
+  else if (o.component === "TUTORIAL") [emoji, label, short] = ["✏️", "Tutorial", "Tut"];
+  else [emoji, label, short] = ["⭐", "Other", "Misc"];
+  const rest = o.title.includes(" - ") ? o.title.slice(o.title.indexOf(" - ") + 3) : "";
+  const section = (rest.match(/\b[A-Z]\d{2}\b/) || [""])[0];
+  let custom = rest;
+  if (section) custom = custom.replace(section, "");
+  for (const w of ["Laboratory", "Lecture", "Tutorial", "Lab", label]) custom = custom.replace(new RegExp(w, "ig"), "");
+  return { emoji, label, short, section, custom: custom.replace(/\s+/g, " ").trim() };
+}
+const code = (o) => o.title.split(" - ")[0];
+
+function mark(o) {
+  switch (o.status) {
+    case "ATTENDED": return "✅";
+    case "MISSED": return o.caughtUp ? "☑️" : "❌";
+    case "REVIEW": return o.caughtUp ? "☑️" : "🔁";
+    case "UNCONFIRMED": return o.ignored ? "🔕" : "❓";
+    case "CANCELLED": return "🚫";
+    default: return "";
+  }
+}
+const faded = (o) => o.status === "ATTENDED" || o.status === "CANCELLED" || ((o.status === "MISSED" || o.status === "REVIEW") && o.caughtUp);
+const statusName = (o) => ({ UPCOMING: "Upcoming", UNCONFIRMED: o.ignored ? "To confirm (ignored)" : "To confirm", ATTENDED: "Attended",
+  MISSED: o.caughtUp ? "Missed, caught up" : "Missed", REVIEW: o.caughtUp ? "Attended, reviewed" : "Attended, needs review", CANCELLED: "Cancelled" })[o.status] || o.status;
+
+// ---------- layout of overlapping classes ----------
+function layoutDay(list) {
+  const sorted = [...list].sort((a, b) => mins(a.start) - mins(b.start) || mins(a.end) - mins(b.end));
+  const clusters = []; let end = null;
+  for (const o of sorted) {
+    if (end === null || mins(o.start) >= end) { clusters.push([o]); end = mins(o.end); }
+    else { clusters[clusters.length - 1].push(o); end = Math.max(end, mins(o.end)); }
+  }
+  const out = [];
+  for (const cl of clusters) {
+    const colEnds = [];
+    const placed = cl.map((o) => {
+      let c = colEnds.findIndex((e) => e <= mins(o.start));
+      if (c === -1) { colEnds.push(mins(o.end)); c = colEnds.length - 1; } else colEnds[c] = mins(o.end);
+      return [o, c];
+    });
+    for (const [o, c] of placed) out.push({ o, col: c, cols: colEnds.length });
+  }
+  return out;
+}
+
+// ---------- header ----------
+function header() {
+  let t;
+  if (tab !== "cal") t = tab === "stats" ? "Stats" : tab === "manage" ? "Manage" : "Catch up";
+  else if (view === "day") t = `${DAYS[focus.getDay()]}, ${MONTHS[focus.getMonth()]} ${focus.getDate()}, ${focus.getFullYear()}`;
+  else t = `${MONTHS[focus.getMonth()]} ${focus.getFullYear()}`;
+  $("title").textContent = t;
+
+  const nav = $("nav"); nav.replaceChildren();
+  if (tab === "cal") {
+    const step = (dir) => { focus = view === "day" ? addDays(focus, dir) : view === "week" ? addDays(focus, 7 * dir) : new Date(focus.getFullYear(), focus.getMonth() + dir, 1); render(); };
+    nav.append(el("button", { textContent: "‹", onclick: () => step(-1) }), el("button", { textContent: "Today", onclick: () => { focus = new Date(); render(); } }),
+      el("button", { textContent: "›", onclick: () => step(1) }));
+  }
+  const views = $("views"); views.replaceChildren();
+  if (tab === "cal") for (const [v, l] of [["day", "Day"], ["week", "Week"], ["month", "Month"]])
+    views.append(el("button", { textContent: l, className: view === v ? "on" : "", onclick: () => { view = v; render(); } }));
+
+  const needs = data.occurrences.filter((o) => (o.status === "MISSED" || o.status === "REVIEW") && !o.caughtUp).length;
+  const tabs = $("tabs"); tabs.replaceChildren();
+  for (const [k, l] of [["cal", "Calendar"], ["stats", "Stats"], ["catch", `Catch up (${needs})`], ["manage", "Manage"]])
+    tabs.append(el("button", { textContent: l, className: tab === k ? "on" : "", onclick: () => { tab = k; render(); } }));
+
+  const pe = $("pending"); pe.replaceChildren();
+  if (pending.length) pe.append(`⏳ ${pending.length} edit${pending.length > 1 ? "s" : ""} waiting for the phone `,
+    el("button", { className: "plain", textContent: "Undo last", onclick: undoLast }));
+  if (tab === "cal") nav.append(el("button", { textContent: "+ Event", onclick: () => addEvent() }));
+  const when = new Date(snap.updatedAt);
+  $("synced").textContent = "Synced " + when.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+  // next exams
+  const ex = $("exams"); ex.replaceChildren();
+  const today = iso(new Date());
+  data.occurrences.filter((o) => (o.kind === "MIDTERM" || o.kind === "QUIZ") && o.status !== "CANCELLED" && o.date >= today)
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 3).forEach((o) => {
+      const n = Math.round((D(o.date) - D(today)) / 864e5);
+      const soon = n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+      const c = courseById[o.courseId];
+      ex.append(el("span", { className: "pill", textContent: `📝 ${code(o)} ${describe(o).label} · ${soon}`,
+        style: `background:${rgba(c ? c.color : -7829368, 0.3)}`, onclick: () => { focus = D(o.date); view = "day"; tab = "cal"; render(); } }));
+    });
+}
+
+// ---------- calendar ----------
+function hourRange() {
+  const live = data.occurrences.filter((o) => o.status !== "CANCELLED");
+  const early = live.length ? Math.floor(Math.min(...live.map((o) => mins(o.start))) / 60) : 8;
+  const late = live.length ? Math.ceil(Math.max(...live.map((o) => mins(o.end))) / 60) : 21;
+  if (hoursMode === 2) return [0, 24];
+  if (hoursMode === 1) return [early, Math.max(late, early + 1)];
+  return [Math.min(8, early), Math.min(24, Math.max(21, late))];
+}
+
+function block(o, firstH, HH, p) {
+  const c = courseById[o.courseId]; const col = c ? c.color : -7829368;
+  const info = describe(o);
+  const top = (mins(o.start) - firstH * 60) / 60 * HH;
+  const h = Math.max(18, (mins(o.end) - mins(o.start)) / 60 * HH);
+  const alpha = o.status === "CANCELLED" ? 0.07 : faded(o) ? 0.16 : 0.38;
+  let border = "";
+  if (o.status === "MISSED" && !o.caughtUp) border = "box-shadow: inset 0 0 0 2px red;";
+  if (o.status === "REVIEW" && !o.caughtUp) border = "box-shadow: inset 0 0 0 2px #ff9f0a;";
+  const dark = document.documentElement.dataset.theme === "dark";
+  const e = el("div", { className: "blk" + (o._pend ? " pend" : ""), onclick: () => detail(o),
+    style: `top:${top}px;height:${h}px;left:${p.col / p.cols * 100}%;width:${100 / p.cols}%;background:${rgba(col, alpha)};color:${dark ? solid(col) : "#222"};opacity:${faded(o) ? 0.8 : 1};${border}` });
+  const wide = p.cols <= 2;
+  e.append(el("b", { textContent: code(o) + " " }), mark(o) + " ",
+    el("span", { className: "tag", textContent: `${info.emoji} ${wide ? info.label.toUpperCase() : info.short}` }), " ",
+    info.section, " ", o.room, " ", info.custom);
+  return e;
+}
+
+function calendar() {
+  const main = $("main"); main.replaceChildren();
+  if (view === "month") return monthView(main);
+  const days = view === "day" ? [focus] : Array.from({ length: 7 }, (_, i) => addDays(weekStart(focus), i));
+  const [firstH, lastH] = hourRange();
+  const HH = 56 * (data.settings && data.settings.zoom ? Math.min(data.settings.zoom, 1.4) : 1.2);
+  const todayIso = iso(new Date());
+
+  const scroller = el("div", { className: "scroller" });
+  scroller.append(el("div", { className: "heads" }, days.map((d) => el("div",
+    { className: iso(d) === todayIso ? "today" : "", textContent: `${DAYS[d.getDay()]} ${d.getDate()}`, onclick: () => { if (view !== "day") { focus = d; view = "day"; render(); } } }))));
+  const body = el("div", { className: "body" });
+  const gut = el("div", { className: "gutter" });
+  for (let h = firstH; h < lastH; h++) gut.append(el("div", { style: `height:${HH}px`, textContent: `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? "a" : "p"}` }));
+  body.append(gut);
+  for (const d of days) {
+    const col = el("div", { className: "col", style: `height:${(lastH - firstH) * HH}px` });
+    for (let h = 0; h < lastH - firstH; h++) col.append(el("div", { className: "hline", style: `top:${h * HH}px` }));
+    const list = data.occurrences.filter((o) => o.date === iso(d));
+    layoutDay(list).forEach((p) => col.append(block(p.o, firstH, HH, p)));
+    if (iso(d) === todayIso) {
+      const n = new Date(); const m = n.getHours() * 60 + n.getMinutes();
+      if (m >= firstH * 60 && m < lastH * 60) col.append(el("div", { className: "now", style: `top:${(m - firstH * 60) / 60 * HH}px` }));
+    }
+    body.append(col);
+  }
+  scroller.append(body); main.append(scroller);
+  scroller.scrollTop = Math.max(0, (8 - firstH) * HH - 4);
+}
+
+function monthView(main) {
+  const first = new Date(focus.getFullYear(), focus.getMonth(), 1);
+  const start = weekStart(first); const todayIso = iso(new Date());
+  const g = el("div", { className: "mgrid" });
+  for (let i = 0; i < 7; i++) g.append(el("div", { className: "mh muted", textContent: DAYS[(jsFirst + i) % 7] }));
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i);
+    const cell = el("div", { className: "cell" + (iso(d) === todayIso ? " today" : "") + (d.getMonth() !== focus.getMonth() ? " out" : ""),
+      onclick: () => { focus = d; view = "day"; render(); } }, el("div", { className: "n", textContent: d.getDate() }));
+    const dots = el("div", { className: "dots" });
+    data.occurrences.filter((o) => o.date === iso(d) && o.status !== "CANCELLED").sort((a, b) => a.start.localeCompare(b.start)).slice(0, 8).forEach((o) => {
+      const c = courseById[o.courseId]; const col = c ? c.color : -7829368;
+      const ring = o.status === "MISSED" && !o.caughtUp ? "box-shadow:0 0 0 1.5px red;" : o.status === "REVIEW" && !o.caughtUp ? "box-shadow:0 0 0 1.5px #ff9f0a;" : "";
+      dots.append(el("span", { className: "dot", style: `background:${rgba(col, faded(o) ? 0.3 : 1)};${ring}` }));
+    });
+    cell.append(dots); g.append(cell);
+  }
+  main.append(g);
+}
+
+// ---------- class details + editing ----------
+const showModal = (...kids) => { $("mbox").replaceChildren(...kids); $("modal").style.display = "flex"; };
+const closeModal = () => { $("modal").style.display = "none"; };
+$("modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
+const reopen = (id) => { const o = data.occurrences.find((x) => x.id === id); if (o) detail(o); else closeModal(); };
+const field = (label, input) => el("label", { className: "f" }, label, input);
+
+function detail(o) {
+  const info = describe(o);
+  const act = async (op) => { if (await send(op)) reopen(o.id); };
+  const chip = (text, op, on) => el("button", { textContent: text, className: on ? "on" : "", onclick: () => act(op) });
+  const missedish = o.status === "MISSED" || o.status === "REVIEW";
+  const note = el("textarea", { value: o.note || "", placeholder: "e.g. watch the recording" });
+
+  showModal(
+    el("h3", { textContent: o.title, style: "margin:0 0 6px" }),
+    el("div", { textContent: `${D(o.date).toDateString()} · ${hhmm(o.start)}–${hhmm(o.end)}` }),
+    el("div", { textContent: `${info.emoji} ${info.label}${o.room ? " · " + o.room : ""}` }),
+    el("div", { textContent: `${mark(o)} ${statusName(o)}`, style: "margin-top:6px" }),
+    ...(o._pend ? [el("div", { className: "warn", textContent: "⏳ Waiting for the phone to pick this up" })] : []),
+    ...(o.id < 0 ? [el("div", { className: "muted", textContent: "New event: sync the phone before changing it more." })] : []),
+    ...(o.id < 0 ? [] : [
+      el("div", { className: "chips" },
+        chip("✅ Attended", { t: "occ.set", id: o.id, status: "ATTENDED" }, o.status === "ATTENDED"),
+        chip("❌ Missed", { t: "occ.set", id: o.id, status: "MISSED" }, o.status === "MISSED"),
+        chip("🔁 Review", { t: "occ.set", id: o.id, status: "REVIEW" }, o.status === "REVIEW"),
+        chip("🚫 Cancelled", { t: "occ.set", id: o.id, status: "CANCELLED" }, o.status === "CANCELLED"),
+        chip("Reset", { t: "occ.set", id: o.id, status: "UPCOMING" }, o.status === "UPCOMING")),
+      el("div", { className: "chips" },
+        ...(missedish ? [chip(o.caughtUp ? "☑️ Caught up" : "Mark caught up", { t: "occ.set", id: o.id, caughtUp: !o.caughtUp }, o.caughtUp)] : []),
+        ...(o.status === "UNCONFIRMED" ? [chip(o.ignored ? "🔕 Ignored" : "Ignore", { t: "occ.set", id: o.id, ignored: !o.ignored }, o.ignored)] : [])),
+      el("div", { className: "muted" }, "Priority"),
+      el("div", { className: "chips" }, ...[["None", 0], ["!", 1], ["!!", 2], ["!!!", 3]].map(([l, v]) =>
+        chip(l, { t: "occ.set", id: o.id, priority: v }, (o.priority || 0) === v))),
+      field("Note", note),
+      el("div", { className: "chips" }, el("button", { textContent: "Save note", onclick: () => act({ t: "occ.set", id: o.id, note: note.value }) })),
+    ]),
+    el("div", { style: "margin-top:12px", className: "row" },
+      ...(o.id < 0 ? [] : [el("button", { textContent: "Edit details…", onclick: () => editDetails(o) })]),
+      el("button", { textContent: "Close", onclick: closeModal })));
+}
+
+function editDetails(o) {
+  const title = el("input", { value: o.title }), date = el("input", { type: "date", value: o.date });
+  const start = el("input", { type: "time", value: hhmm(o.start) }), end = el("input", { type: "time", value: hhmm(o.end) });
+  const room = el("input", { value: o.room || "" });
+  const del = el("button", { textContent: "Delete this event", className: "danger" });
+  let armed = false;
+  del.onclick = async () => {
+    if (!armed) { armed = true; del.textContent = "Really delete? Tap again"; return; }
+    if (await send({ t: "occ.del", id: o.id })) closeModal();
+  };
+  showModal(el("h3", { textContent: "Edit this one event", style: "margin:0" }),
+    field("Title", title), field("Date", date), el("div", { className: "two" }, field("Start", start), field("End", end)), field("Room", room),
+    el("div", { className: "muted", style: "margin-top:6px" }, "Only changes this one day. Repeating-class edits come later."),
+    el("div", { className: "row", style: "margin-top:12px" },
+      el("button", { className: "on", textContent: "Save", onclick: async () => {
+        if (!title.value.trim() || !date.value || !start.value || !end.value) return;
+        if (end.value <= start.value) { const w = el("div", { className: "warn", textContent: "⚠ End must be after start" }); $("mbox").append(w); return; }
+        const op = { t: "occ.edit", id: o.id };
+        if (title.value !== o.title) op.title = title.value.trim();
+        if (date.value !== o.date) op.date = date.value;
+        if (start.value !== hhmm(o.start)) op.start = start.value;
+        if (end.value !== hhmm(o.end)) op.end = end.value;
+        if (room.value !== (o.room || "")) op.room = room.value;
+        if (Object.keys(op).length === 2) return reopen(o.id);
+        if (await send(op)) reopen(o.id);
+      } }),
+      el("button", { textContent: "Back", onclick: () => reopen(o.id) }), del));
+}
+
+function addEvent() {
+  const terms = [...data.terms].sort((a, b) => b.start.localeCompare(a.start));
+  const courses = data.courses.filter((c) => c.termId === (terms[0] || {}).id);
+  if (!courses.length) { showModal(el("div", {}, "Add a course on the phone first."), el("button", { textContent: "Close", onclick: closeModal, style: "margin-top:10px" })); return; }
+  const course = el("select", {}, courses.map((c) => el("option", { value: c.id, textContent: `${c.code}  ${c.title}` })));
+  const kind = el("select", {}, [["MIDTERM", "Midterm"], ["QUIZ", "Quiz"], ["EXTRA_LAB", "Extra lab"], ["OTHER", "Other"], ["CLASS", "Extra class"]].map(([v, l]) => el("option", { value: v, textContent: l })));
+  const comp = el("select", {}, TYPE_ORDER.map((v) => el("option", { value: v, textContent: TYPE_NAMES[v] })));
+  const label = el("input", { placeholder: "optional, e.g. Chapter 3" });
+  const date = el("input", { type: "date", value: iso(focus) });
+  const start = el("input", { type: "time", value: "09:00" }), end = el("input", { type: "time", value: "10:00" });
+  const room = el("input", {});
+  showModal(el("h3", { textContent: "Add an event", style: "margin:0" }),
+    field("Course", course), field("Kind", kind), field("Counts as (for stats and limits)", comp), field("Label", label), field("Date", date),
+    el("div", { className: "two" }, field("Start", start), field("End", end)), field("Room", room),
+    el("div", { className: "row", style: "margin-top:12px" },
+      el("button", { className: "on", textContent: "Add", onclick: async () => {
+        if (!date.value || !start.value || !end.value) return;
+        if (end.value <= start.value) { $("mbox").append(el("div", { className: "warn", textContent: "⚠ End must be after start" })); return; }
+        const c = courses.find((x) => String(x.id) === course.value);
+        const kn = { MIDTERM: "Midterm", QUIZ: "Quiz", EXTRA_LAB: "Extra lab", OTHER: "Other", CLASS: TYPE_NAMES[comp.value] }[kind.value];
+        const title = `${c.code} - ${label.value.trim() || kn}`;
+        const op = { t: "occ.add", tmp: newTmp(), courseId: c.id, kind: kind.value, component: comp.value,
+          title, date: date.value, start: start.value, end: end.value, room: room.value };
+        if (await send(op)) { focus = D(date.value); closeModal(); render(); }
+      } }),
+      el("button", { textContent: "Cancel", onclick: closeModal })));
+}
+
+// ---------- stats ----------
+const pctColor = (p) => p == null ? "#888" : p >= 85 ? "#30d158" : p >= 70 ? "#ff9f0a" : "#ff453a";
+function counts(list) {
+  const attended = list.filter((o) => o.status === "ATTENDED").length;
+  const missed = list.filter((o) => o.status === "MISSED").length;
+  const review = list.filter((o) => o.status === "REVIEW").length;
+  const caught = list.filter((o) => (o.status === "MISSED" || o.status === "REVIEW") && o.caughtUp).length;
+  const toConfirm = list.filter((o) => o.status === "UNCONFIRMED" && !o.ignored).length;
+  const decided = attended + missed + review;
+  return { attended, missed, review, caught, toConfirm, decided, pct: decided ? Math.floor((attended * 100 + review * 50) / decided) : null };
+}
+function summaryText(k) {
+  const p = [`${k.attended} attended`];
+  if (k.review) p.push(`${k.review} review`);
+  p.push(`${k.missed} missed`);
+  if (k.caught) p.push(`${k.caught} caught up`);
+  if (k.toConfirm) p.push(`${k.toConfirm} to confirm`);
+  return p.join(" · ");
+}
+function bar(pct) { return el("div", { className: "bar" }, el("i", { style: `width:${pct || 0}%;background:${pctColor(pct)}` })); }
+const TYPE_NAMES = { LECTURE: "Lecture", LABORATORY: "Lab", TUTORIAL: "Tutorial", OTHER: "Other" };
+const TYPE_ORDER = ["LECTURE", "LABORATORY", "TUTORIAL", "OTHER"];
+
+function statCard(title, accent, k, big, extra) {
+  const card = el("div", { className: "card", style: `border-left-color:${accent}` },
+    el("span", { className: "pct", textContent: k.pct == null ? "–" : k.pct + "%", style: `color:${pctColor(k.pct)};font-size:${big ? 26 : 20}px` }),
+    el("h3", { textContent: title }), bar(k.pct), el("div", { className: "muted", textContent: summaryText(k) }));
+  (extra || []).forEach((x) => card.append(x));
+  return card;
+}
+
+function stats() {
+  const main = $("main"); main.replaceChildren();
+  const panel = el("div", { className: "panel" });
+  const terms = [...data.terms].sort((a, b) => b.start.localeCompare(a.start));
+  const term = terms.find((t) => t.id === statsTerm) || terms[0];
+  if (!term) { panel.append("No data yet."); main.append(panel); return; }
+  if (terms.length > 1) panel.append(el("div", { className: "row" }, terms.map((t) => el("button", { textContent: t.name, className: t.id === term.id ? "on" : "", onclick: () => { statsTerm = t.id; render(); } }))));
+  const courses = data.courses.filter((c) => c.termId === term.id).sort((a, b) => a.code.localeCompare(b.code));
+  const ids = new Set(courses.map((c) => c.id));
+  const occ = data.occurrences.filter((o) => ids.has(o.courseId));
+  panel.append(el("div", { className: "muted", textContent: "Score: Attended 100%, Review 50%, Missed 0%. Cancelled and ignored classes aren't counted." }));
+  panel.append(statCard("Overall", "#8e8e93", counts(occ), true));
+  for (const c of courses) {
+    const mine = occ.filter((o) => o.courseId === c.id);
+    const rows = [];
+    for (const lim of (data.missLimits || []).filter((l) => l.courseId === c.id)) {
+      const types = lim.components.split(",");
+      const used = mine.filter((o) => o.status === "MISSED" && o.kind === "CLASS" && types.includes(o.component)).length;
+      const left = lim.max - used;
+      const warn = left < 0 ? "over the limit" : left === 0 ? "limit reached" : left === 1 ? "1 miss left" : "";
+      const label = TYPE_ORDER.filter((t) => types.includes(t)).map((t) => TYPE_NAMES[t]).join(" + ");
+      rows.push(el("div", { className: "muted", textContent: `Miss limit · ${label}: ${used} of ${lim.max} used${warn ? " · " + warn : ""}`,
+        style: left <= 0 ? "color:#ff453a" : left === 1 ? "color:#ff9f0a" : "" }));
+    }
+    for (const [lab, comp] of [["📖 Lectures", "LECTURE"], ["🧪 Labs", "LABORATORY"], ["✏️ Tutorials", "TUTORIAL"], ["Midterms, quizzes, other", "OTHER"]]) {
+      const k = counts(mine.filter((o) => o.component === comp));
+      if (k.decided + k.toConfirm > 0) rows.push(el("div", {}, el("div", { className: "srow" }, el("span", { textContent: lab }),
+        el("span", { style: `color:${pctColor(k.pct)}`, textContent: `${k.attended}/${k.decided}${k.review ? ` (+${k.review} review)` : ""}${k.pct != null ? " · " + k.pct + "%" : ""}` })), bar(k.pct)));
+    }
+    panel.append(statCard(`${c.code}  ${c.title}`, solid(c.color), counts(mine), false, rows));
+  }
+  main.append(panel);
+}
+
+// ---------- catch up ----------
+function catchUp() {
+  const main = $("main"); main.replaceChildren();
+  const panel = el("div", { className: "panel" });
+  const list = data.occurrences.filter((o) => (o.status === "MISSED" || o.status === "REVIEW") && !o.caughtUp);
+  if (!list.length) panel.append("Nothing to catch up on. 🎉");
+  const today = D(iso(new Date()));
+  for (const c of data.courses) {
+    const mine = list.filter((o) => o.courseId === c.id).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+    if (!mine.length) continue;
+    panel.append(el("h3", { textContent: `${c.code} · ${mine.length} to catch up`, style: `margin:6px 0 0;color:${solid(c.color)}` }));
+    for (const o of mine) {
+      const days = Math.round((today - D(o.date)) / 864e5);
+      const ago = days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+      panel.append(el("div", { className: "card", style: `border-left-color:${solid(c.color)}` },
+        el("div", { textContent: `${o.status === "REVIEW" ? "🔁 Review" : "❌ Missed"} · ${describe(o).emoji} ${describe(o).label}${o.priority ? "  " + "!".repeat(o.priority) : ""}` }),
+        el("div", { textContent: `${D(o.date).toDateString()} · ${hhmm(o.start)}–${hhmm(o.end)}`, style: "font-weight:600;margin-top:2px" }),
+        el("div", { className: "muted", textContent: ago }),
+        ...(o.note ? [el("div", { textContent: "Note: " + o.note, style: "margin-top:4px" })] : [])));
+    }
+  }
+  main.append(panel);
+}
+
+// ---------- manage: semesters, courses, limits, days off, repeating classes ----------
+const DOW = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const warnIn = (msg) => { const w = $("mbox").querySelector(".warn") || el("div", { className: "warn" }); w.textContent = "⚠ " + msg; $("mbox").append(w); };
+
+/** A small form in the dialog. `build(values)` returns an edit to queue, or a string explaining what is wrong. */
+function formModal(title, fields, saveLabel, build, note) {
+  const inputs = {};
+  const mk = (f) => {
+    let inp;
+    if (f.type === "select") inp = el("select", {}, f.options.map(([v, l]) => el("option", { value: v, textContent: l, selected: String(v) === String(f.value) })));
+    else inp = el("input", { type: f.type || "text", value: f.value == null ? "" : f.value, placeholder: f.placeholder || "" });
+    inputs[f.key] = inp; return field(f.label, inp);
+  };
+  const rows = fields.map((f) => Array.isArray(f) ? el("div", { className: "two" }, f.map(mk)) : mk(f));
+  showModal(el("h3", { textContent: title, style: "margin:0" }), ...rows, ...(note ? [el("div", { className: "muted", style: "margin-top:8px" }, note)] : []),
+    el("div", { className: "row", style: "margin-top:12px" },
+      el("button", { className: "on", textContent: saveLabel, onclick: async () => {
+        const v = {}; for (const k in inputs) v[k] = inputs[k].value;
+        const r = build(v);
+        if (typeof r === "string") return warnIn(r);
+        if (r && await send(r)) closeModal();
+      } }),
+      el("button", { textContent: "Cancel", onclick: closeModal })));
+}
+function confirmModal(text, label, op) {
+  showModal(el("div", {}, text), el("div", { className: "row", style: "margin-top:12px" },
+    el("button", { className: "danger", textContent: label, onclick: async () => { if (await send(op)) closeModal(); } }),
+    el("button", { textContent: "Cancel", onclick: closeModal })));
+}
+
+function termForm(t) {
+  formModal(t ? "Edit semester" : "Add a semester", [
+    { key: "name", label: "Name", value: t ? t.name : "", placeholder: "e.g. Winter 2027" },
+    [{ key: "start", label: "Starts", type: "date", value: t ? t.start : iso(new Date()) }, { key: "end", label: "Ends", type: "date", value: t ? t.end : iso(addDays(new Date(), 110)) }],
+  ], "Save", (v) => {
+    if (!v.name.trim() || !v.start || !v.end) return "Fill in the name and both dates.";
+    if (v.end < v.start) return "The end date must be on or after the start.";
+    if (!t) return { t: "term.add", tmp: newTmp(), name: v.name, start: v.start, end: v.end };
+    const op = { t: "term.edit", id: t.id };
+    if (v.name.trim() !== t.name) op.name = v.name; if (v.start !== t.start) op.start = v.start; if (v.end !== t.end) op.end = v.end;
+    return Object.keys(op).length > 2 ? op : "Nothing changed.";
+  }, t ? "Changing the dates doesn't add or remove classes." : "A new semester starts empty. Add courses and repeating classes to it.");
+}
+
+function courseForm(c, term) {
+  formModal(c ? "Edit course" : "Add a course", [
+    { key: "code", label: "Course code", value: c ? c.code : "", placeholder: "e.g. ELG 3136" },
+    { key: "title", label: "Course name", value: c ? c.title : "" },
+    { key: "color", label: "Color", type: "color", value: c ? toHex(c.color) : "#0a84ff" },
+  ], "Save", (v) => {
+    if (!v.code.trim()) return "Enter a course code.";
+    if (!c) return { t: "course.add", tmp: newTmp(), termId: term.id, code: v.code, title: v.title, color: toArgb(v.color) };
+    const op = { t: "course.edit", id: c.id };
+    if (normCode(v.code) !== c.code) op.code = v.code; if (v.title.trim() !== c.title) op.title = v.title; if (toArgb(v.color) !== c.color) op.color = toArgb(v.color);
+    return Object.keys(op).length > 2 ? op : "Nothing changed.";
+  });
+}
+
+function limitsModal(c) {
+  const types = [["LECTURE", "Lecture"], ["LABORATORY", "Lab"], ["TUTORIAL", "Tutorial"]];
+  const rows = (data.missLimits || []).filter((l) => l.courseId === c.id).map((l) => ({ set: new Set(l.components.split(",")), max: l.max }));
+  const draw = () => {
+    const list = rows.map((r, i) => {
+      const maxIn = el("input", { type: "number", min: 0, max: 99, value: r.max, onchange: () => { r.max = Math.max(0, Math.min(99, parseInt(maxIn.value, 10) || 0)); } });
+      return el("div", { className: "card", style: "margin-top:8px" },
+        el("div", { className: "muted" }, "Counts these class types together"),
+        el("div", { className: "chips" }, types.map(([k, l]) => el("button", { textContent: l, className: r.set.has(k) ? "on" : "",
+          onclick: () => { r.set.has(k) ? r.set.delete(k) : r.set.add(k); draw(); } }))),
+        field("Max misses", maxIn),
+        el("button", { className: "plain danger", textContent: "Remove", onclick: () => { rows.splice(i, 1); draw(); } }));
+    });
+    showModal(el("h3", { textContent: `${c.code} · miss limits`, style: "margin:0" }),
+      el("div", { className: "muted" }, "Give each class type its own limit, or tick several types to share one."),
+      ...list, el("div", { className: "row", style: "margin-top:10px" }, el("button", { textContent: "+ Add a limit", onclick: () => { rows.push({ set: new Set(["LECTURE"]), max: 3 }); draw(); } })),
+      el("div", { className: "row", style: "margin-top:12px" },
+        el("button", { className: "on", textContent: "Save", onclick: async () => {
+          const limits = rows.filter((r) => r.set.size).map((r) => ({ components: types.map((t) => t[0]).filter((k) => r.set.has(k)).join(","), max: r.max }));
+          if (await send({ t: "limits.set", courseId: c.id, limits })) closeModal();
+        } }), el("button", { textContent: "Cancel", onclick: closeModal })));
+  };
+  draw();
+}
+
+function offForm(term) {
+  formModal("Add days off", [
+    { key: "label", label: "Name", value: "Reading week" },
+    [{ key: "start", label: "First day", type: "date", value: iso(new Date()) }, { key: "end", label: "Last day", type: "date", value: iso(new Date()) }],
+  ], "Add", (v) => {
+    if (!v.start || !v.end) return "Pick both dates.";
+    if (v.end < v.start) return "The last day must be on or after the first.";
+    return { t: "off.add", tmp: newTmp(), label: v.label, start: v.start, end: v.end };
+  }, "Classes in these dates are cancelled: no notification, and they don't count as missed. One day? Use the same date twice.");
+}
+
+function meetingForm(m, c, term) {
+  const compOpts = TYPE_ORDER.map((k) => [k, TYPE_NAMES[k]]);
+  if (m) {
+    formModal(`Edit repeating class · ${c.code} ${m.section}`, [
+      { key: "from", label: "Apply from this date on", type: "date", value: iso(new Date()) },
+      [{ key: "start", label: "Starts", type: "time", value: hhmm(m.start) }, { key: "end", label: "Ends", type: "time", value: hhmm(m.end) }],
+      { key: "room", label: "Room", value: m.room || "" },
+    ], "Save", (v) => {
+      if (!v.from || !v.start || !v.end) return "Fill in the date and both times.";
+      if (v.end <= v.start) return "End must be after start.";
+      return { t: "meeting.times", id: m.id, from: v.from, start: v.start, end: v.end, room: v.room };
+    }, "Changes the time and room of every class in this repeat from that date on. To change the weekday, delete it and add a new one.");
+    return;
+  }
+  formModal(`Add a repeating class · ${c.code}`, [
+    [{ key: "component", label: "Type", type: "select", options: compOpts, value: "LECTURE" }, { key: "section", label: "Section", value: "A00" }],
+    { key: "dow", label: "Weekday", type: "select", options: [1, 2, 3, 4, 5, 6, 7].map((i) => [i, DOW[i]]), value: 1 },
+    [{ key: "start", label: "Starts", type: "time", value: "09:00" }, { key: "end", label: "Ends", type: "time", value: "10:20" }],
+    { key: "room", label: "Room", value: "" },
+    [{ key: "from", label: "First week", type: "date", value: term.start }, { key: "to", label: "Last week", type: "date", value: term.end }],
+  ], "Add", (v) => {
+    if (!v.start || !v.end || !v.from || !v.to) return "Fill in the times and both dates.";
+    if (v.end <= v.start) return "End must be after start.";
+    if (v.to < v.from) return "The last week must be on or after the first.";
+    return { t: "meeting.add", tmp: newTmp(), courseId: c.id, component: v.component, section: v.section, dow: Number(v.dow), start: v.start, end: v.end, room: v.room, from: v.from, to: v.to };
+  }, "Creates one class every week between those dates (classes inside days off start cancelled).");
+}
+
+function manage() {
+  const main = $("main"); main.replaceChildren();
+  const panel = el("div", { className: "panel" });
+  const terms = [...data.terms].sort((a, b) => b.start.localeCompare(a.start));
+  const term = terms.find((t) => t.id === mTerm) || terms[0];
+  panel.append(el("div", { className: "row" }, ...terms.map((t) => el("button", { textContent: t.name, className: term && t.id === term.id ? "on" : "", onclick: () => { mTerm = t.id; render(); } })),
+    el("button", { textContent: "+ Semester", onclick: () => termForm(null) })));
+  if (!term) { panel.append("No semesters yet."); main.append(panel); return; }
+  const wait = (x) => x.id < 0 ? " ⏳" : "";
+
+  panel.append(el("div", { className: "card", style: "border-left-color:#8e8e93" },
+    el("h3", { textContent: term.name + wait(term) }),
+    el("div", { className: "muted", textContent: `${D(term.start).toDateString()} – ${D(term.end).toDateString()}` }),
+    el("div", { className: "chips" },
+      ...(term.id < 0 ? [] : [el("button", { textContent: "Edit", onclick: () => termForm(term) }),
+        el("button", { className: "danger", textContent: "Delete semester…", onclick: () => confirmModal(`Delete "${term.name}" with all its courses, classes, attendance and days off? This can't be undone from the website.`, "Delete semester", { t: "term.del", id: term.id }) })]))));
+
+  // days off
+  panel.append(el("h3", { textContent: "Days off", style: "margin:8px 0 0" }));
+  const offs = data.offPeriods.filter((p) => p.termId === term.id).sort((a, b) => a.start.localeCompare(b.start));
+  if (!offs.length) panel.append(el("div", { className: "muted", textContent: "None yet." }));
+  for (const p of offs) {
+    const n = Math.round((D(p.end) - D(p.start)) / 864e5) + 1;
+    panel.append(el("div", { className: "card", style: "border-left-color:#8e8e93" },
+      el("div", { style: "font-weight:600", textContent: p.label + wait(p) }),
+      el("div", { className: "muted", textContent: `${D(p.start).toDateString()} – ${D(p.end).toDateString()} (${n} day${n === 1 ? "" : "s"})` }),
+      ...(p.id < 0 ? [] : [el("div", { className: "chips" }, el("button", { className: "danger", textContent: "Remove", onclick: () => send({ t: "off.del", id: p.id }) }))])));
+  }
+  panel.append(el("div", { className: "row" }, el("button", { textContent: "+ Add days off", onclick: () => offForm(term) })));
+
+  // courses
+  panel.append(el("h3", { textContent: "Courses", style: "margin:12px 0 0" }));
+  const courses = data.courses.filter((c) => c.termId === term.id).sort((a, b) => a.code.localeCompare(b.code));
+  for (const c of courses) {
+    const lims = (data.missLimits || []).filter((l) => l.courseId === c.id);
+    const limText = lims.length ? lims.map((l) => `${TYPE_ORDER.filter((t) => l.components.split(",").includes(t)).map((t) => TYPE_NAMES[t]).join(" + ")}: max ${l.max}`).join(" · ") : "No miss limit set";
+    const card = el("div", { className: "card", style: `border-left-color:${solid(c.color)}` },
+      el("h3", { textContent: `${c.code}  ${c.title}${wait(c)}` }),
+      el("div", { className: "muted", textContent: limText }));
+    if (c.id > 0) card.append(el("div", { className: "chips" },
+      el("button", { textContent: "Edit", onclick: () => courseForm(c, term) }),
+      el("button", { textContent: "Miss limits…", onclick: () => limitsModal(c) }),
+      el("button", { className: "danger", textContent: "Delete…", onclick: () => confirmModal(`Delete ${c.code} with all its classes, attendance and limits?`, "Delete course", { t: "course.del", id: c.id }) })));
+    const ms = data.meetings.filter((m) => m.courseId === c.id).sort((a, b) => a.dow - b.dow || a.start.localeCompare(b.start));
+    for (const m of ms) {
+      card.append(el("div", { style: "margin-top:8px;border-top:1px solid var(--line);padding-top:6px" },
+        el("div", { textContent: `${DOW[m.dow]} ${hhmm(m.start)}–${hhmm(m.end)} · ${m.section} ${TYPE_NAMES[m.component]}${m.room ? " · " + m.room : ""}${wait(m)}` }),
+        el("div", { className: "muted", textContent: `Repeats weekly, ${m.from} to ${m.to}` }),
+        ...(m.id < 0 ? [] : [el("div", { className: "chips" },
+          el("button", { textContent: "Edit times", onclick: () => meetingForm(m, c, term) }),
+          el("button", { className: "danger", textContent: "Delete", onclick: () => confirmModal(`Delete this repeating class (${DOW[m.dow]} ${hhmm(m.start)}) and all its weekly classes, including their attendance?`, "Delete repeating class", { t: "meeting.del", id: m.id }) }))])));
+    }
+    if (c.id > 0) card.append(el("div", { className: "chips" }, el("button", { textContent: "+ Repeating class", onclick: () => meetingForm(null, c, term) })));
+    panel.append(card);
+  }
+  panel.append(el("div", { className: "row" }, el("button", { textContent: "+ Add a course", onclick: () => courseForm(null, term) })));
+  main.append(panel);
+}
+
+// ---------- go ----------
+function render() { header(); if (tab === "cal") calendar(); else if (tab === "stats") stats(); else if (tab === "manage") manage(); else catchUp(); }
+
+async function load(first) {
+  try {
+    const [r, re] = await Promise.all([
+      fetch("/data/snapshot", { cache: "no-store", credentials: "same-origin" }),
+      fetch("/data/edits", { cache: "no-store", credentials: "same-origin" }),
+    ]);
+    if (r.status === 404) throw new Error("Nothing synced yet. Tap “Sync to web now” in the phone app's Settings.");
+    if (!r.ok) throw new Error("Could not load your data (" + r.status + ")");
+    const j = await r.json();
+    snap = j; raw = j.data;
+    pending = re.ok ? (await re.json()).edits : pending;
+    rebuild(); render();
+  } catch (e) {
+    if (first || !data) { $("title").textContent = "Attendance"; $("main").replaceChildren(el("div", { className: "err", textContent: e.message })); }
+  }
+}
+load(true);
+setInterval(() => { if ($("modal").style.display !== "flex") load(false); }, 120000);          // pick up new syncs
+setInterval(() => { if (data && tab === "cal" && view !== "month") { const s = $("main").firstChild; const t = s ? s.scrollTop : 0; render(); const n = $("main").firstChild; if (n) n.scrollTop = t; } }, 60000);   // move the red line
+</script>
+</body>
+</html>
